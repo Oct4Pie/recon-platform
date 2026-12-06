@@ -19,12 +19,27 @@ local_docker_config=
 cleanup() {
   local result=$?
   trap - EXIT
-  for pid in "$fn" "$api"; do
-    if [[ -n "$pid" ]]; then
-      kill -TERM "$pid" 2>/dev/null || true
-      wait "$pid" 2>/dev/null || true
+  if [[ -n "$fn" ]]; then
+    kill -INT -- "-$fn" 2>/dev/null || true
+  fi
+  if [[ -n "$api" ]]; then
+    kill -TERM "$api" 2>/dev/null || true
+  fi
+  for _ in {1..10}; do
+    if ! { [[ -n "$fn" ]] && kill -0 -- "-$fn" 2>/dev/null; } &&
+       ! { [[ -n "$api" ]] && kill -0 "$api" 2>/dev/null; }; then
+      break
     fi
+    sleep 1
   done
+  if [[ -n "$fn" ]]; then
+    kill -KILL -- "-$fn" 2>/dev/null || true
+    wait "$fn" 2>/dev/null || true
+  fi
+  if [[ -n "$api" ]]; then
+    kill -KILL "$api" 2>/dev/null || true
+    wait "$api" 2>/dev/null || true
+  fi
   if [[ "$compose_started" == true ]]; then
     if [[ "$result" != 0 ]]; then
       docker compose logs --no-color >.local/logs/compose.log 2>&1 || true
@@ -125,7 +140,9 @@ if [[ -z "$RECON_URL" ]]; then
 fi
 curl --max-time 5 -fsS "$RECON_URL/health" >/dev/null
 fn_port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
-(cd .local/function-host && exec func start --enableAuth --port "$fn_port") >.local/logs/functions.log 2>&1 &
+# Isolate the host and its worker so both can be stopped if the host hangs.
+(cd .local/function-host && exec python3 -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' \
+  func start --enableAuth --port "$fn_port") >.local/logs/functions.log 2>&1 &
 fn=$!
 for _ in {1..90}; do
   grep -q 'InboxTrigger: blobTrigger' .local/logs/functions.log && break
