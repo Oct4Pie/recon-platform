@@ -36,3 +36,19 @@ flowchart LR
 - In-place reruns would overwrite decisions or make prior reports unrepeatable. Each run owns its own breaks and summaries.
 - Applying adjustments to source data would need book-of-record integration. Approval here records the disposition and proposal in the audit trail.
 - Azure infrastructure is provisioned from Bicep after approval. Local verification uses SQL Server, Azurite and the Service Bus emulator in Docker.
+
+## Code boundaries
+
+- `Recon.Core` owns parsers, normalization, database entities and migrations, reconciliation SQL, and workflow rules. It has no HTTP or Functions dependencies.
+- `Recon.Functions` owns the Azure Blob trigger. `Recon.Api` owns authorization, uploads, reports, and scoped ingestion and reconciliation workers.
+- Angular runs at the API origin. MSAL obtains an access token for the single-tenant API, which validates the tenant, audience, delegated scope and app roles. The local demo substitutes explicitly configured identities. The API uses managed identity for SQL, Blob Storage, Service Bus and the SQL connection setting in Key Vault. The Function uses its own identity.
+- Development targets .NET 9 and C# 13 as requested. Azure release builds use the same source with .NET 10 and matching EF packages. Microsoft ended support for the Azure Functions .NET 9 runtime in November 2026. [Azure runtime notice](https://azure.microsoft.com/en-us/updates?id=572838)
+- The provided Bicep uses one dedicated Linux App Service plan for the API and polling Function. That keeps the host model the same as the local run and allows identity-based Functions host storage. ZIP deployment, RBAC, one SQL migration principal, App Insights, a workbook and two alert rules are defined in infrastructure and the release workflow. [Functions host storage and identity](https://learn.microsoft.com/en-us/azure/azure-functions/manage-connections?tabs=host%2Cidentity)
+
+## Matching and workflow semantics
+
+`Records` is append-only through the application. A configurable key always contains record kind plus one or more enabled dimensions. A position has no trade ID and groups by the enabled account/security dimensions. A default trade key uses trade ID, canonical account and canonical security. With account or security mismatches on enabled keys, the comparison yields missing-side breaks, which makes changing a key a deliberate policy decision. One matched key consumes exactly one record per side. A duplicate can also be missing a counterpart, so flags are cumulative. Quantity and price are absolute decimal differences. Settlement tolerance counts calendar days.
+
+Comparison uses a serializable SQL transaction, so ingestion for the same date can wait while the comparison reads the books. This keeps the observed keys and counts stable without requiring database-level snapshot configuration. The scheduler tries the prior UTC business date after the configured hour. SQL keeps one run per scheduled UTC day. Missed days and late or corrected files can be run on demand. The daily summary uses the latest run for its business date, with the current workflow statuses. Prior runs and their exports remain accessible.
+
+An analyst or admin can assign, escalate, comment, resolve a break with a rationale or propose an adjustment. An approver or admin can review an adjustment. Rejecting it reopens the break, keeping any assignment. Comments are supported during and after review. The persisted rowversion detects stale transitions. The append-only audit trigger prevents edits even through ordinary SQL DML. An authorized database owner can still change the schema or retention policy.
