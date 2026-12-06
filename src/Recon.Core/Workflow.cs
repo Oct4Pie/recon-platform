@@ -70,6 +70,9 @@ public sealed class Workflow(ReconDb db)
                 item.ProposedBy = null;
                 break;
         }
+        // Every audit event describes the state we read, including comments and repeated assignments.
+        // Force a rowversion-checked update even when the action did not change any values.
+        db.Entry(item).Property(x => x.Status).IsModified = true;
         db.Append(actor.Id, "break", id, command.Action.ToString(), new
         {
             Previous = previous.ToString(),
