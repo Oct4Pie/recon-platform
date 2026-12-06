@@ -47,7 +47,14 @@ cleanup() {
     docker compose down --volumes || result=1
   fi
   if [[ "$started_colima" == true ]]; then
-    colima stop recon-platform || result=1
+    local remaining
+    if ! remaining=$(docker ps -q); then
+      result=1
+    elif [[ -z "$remaining" ]]; then
+      colima stop recon-platform || result=1
+    else
+      echo 'The Colima profile still has running containers. Leaving it running.'
+    fi
   fi
   if [[ -n "$local_docker_config" ]]; then
     rm -rf "$local_docker_config"
