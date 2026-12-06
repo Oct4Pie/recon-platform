@@ -1,8 +1,10 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Recon.Core;
 
-public sealed record AliasInput(Side Side, ReferenceKind Kind, string Code, string Canonical,
+public sealed record AliasInput([property: JsonRequired] Side Side,
+    [property: JsonRequired] ReferenceKind Kind, string Code, string Canonical,
     DateOnly From, DateOnly? Until);
 
 public sealed class ReferenceData(ReconDb db)

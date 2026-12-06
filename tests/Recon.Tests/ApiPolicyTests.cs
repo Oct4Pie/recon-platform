@@ -62,6 +62,10 @@ public sealed class ApiPolicyTests(SqlFixture fixture)
 
         client.DefaultRequestHeaders.Remove("X-Demo-User");
         client.DefaultRequestHeaders.Add("X-Demo-User", "casey");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/aliases",
+            new { alias.Kind, alias.Code, alias.Canonical, alias.From })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/aliases",
+            new { alias.Side, alias.Code, alias.Canonical, alias.From })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/aliases", alias)).StatusCode);
     }
 
@@ -121,6 +125,8 @@ public sealed class ApiPolicyTests(SqlFixture fixture)
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Demo-User", "alex");
         var path = $"/api/breaks/{item.Id}/actions";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path,
+            new { Version = item.Version, Assignee = "Casey" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path,
             new { Action = "Resolve", Version = item.Version, Note = "   " })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(path,

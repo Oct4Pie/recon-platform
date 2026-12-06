@@ -1,10 +1,11 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Recon.Core;
 
 public sealed record Operator(string Id, bool CanEdit, bool CanApprove);
 public enum BreakAction { Assign, Comment, Escalate, Resolve, Propose, Approve, Reject }
-public sealed record BreakCommand(BreakAction Action, byte[] Version, string? Note, string? Assignee);
+public sealed record BreakCommand([property: JsonRequired] BreakAction Action, byte[] Version, string? Note, string? Assignee);
 
 public sealed class Workflow(ReconDb db)
 {
