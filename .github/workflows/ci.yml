@@ -1,0 +1,63 @@
+name: Verify
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_GENERATE_ASPNET_CERTIFICATE: false
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.local/playwright
+      RECON_BENCHMARK_PLAN: ${{ github.workspace }}/artifacts/plans
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build and check .NET formatting
+        run: |
+          dotnet restore
+          dotnet build --no-restore
+          dotnet format --verify-no-changes --no-restore
+      - name: Test .NET and SQL Server
+        run: dotnet test --no-build --logger 'console;verbosity=normal'
+      - name: Check Angular and browser test types
+        run: |
+          npm --prefix ui ci
+          npm --prefix ui run lint
+          npm --prefix ui run typecheck
+          npm --prefix ui audit --omit=dev --audit-level=high
+      - name: Run browser tests through the emulators
+        run: |
+          cd ui
+          npx playwright install --with-deps chromium
+          cd ..
+          ./scripts/test-browser.sh
+      - name: Validate Azure template and build deployment ZIPs
+        run: |
+          az bicep build --file infra/main.bicep --outfile .local/main.arm.json
+          ./scripts/package-cloud.sh
+          docker compose config --quiet
+      - name: Upload test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-diagnostics
+          path: |
+            .local/logs
+            artifacts/plans
+            ui/test-results

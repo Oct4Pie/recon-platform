@@ -1,0 +1,18 @@
+{
+  "appRoles": [
+    {"id":"3b6927e1-cd1a-4c15-940c-882f1bf135f1","allowedMemberTypes":["User"],"displayName":"Analyst","description":"Ingest files, run comparisons and work breaks.","isEnabled":true,"value":"Analyst"},
+    {"id":"fcc9638f-4f01-4979-b876-1973897b20c6","allowedMemberTypes":["User"],"displayName":"Approver","description":"Review an adjustment proposed by another operator.","isEnabled":true,"value":"Approver"},
+    {"id":"276878a9-907f-4e6c-b033-f37b83ca2a42","allowedMemberTypes":["User"],"displayName":"Admin","description":"Manage reference aliases and perform operations workflow actions.","isEnabled":true,"value":"Admin"}
+  ],
+  "api": {
+    "requestedAccessTokenVersion": 2,
+    "oauth2PermissionScopes": [{
+      "id":"0c4cdb2c-32a3-460f-8fc7-d526f1fa3b4c",
+      "adminConsentDescription":"Access the reconciliation API on behalf of the signed-in user.",
+      "adminConsentDisplayName":"Access Recon Desk",
+      "isEnabled":true,
+      "type":"Admin",
+      "value":"access_as_user"
+    }]
+  }
+}

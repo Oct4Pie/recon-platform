@@ -1,0 +1,11 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {"type": 1, "content": {"json": "# Reconciliation operations\nInbox processing, quarantines, API health and recent reconciliation runs."}, "name": "intro"},
+    {"type": 3, "content": {"version": "KqlItem/1.0", "query": "traces | where timestamp > ago(24h) | where message startswith 'Inbox receipt' or message startswith 'Failed ingestion' or message startswith 'Failed to queue inbox file' or message startswith 'Ingestion quarantined' | summarize Events=count() by bin(timestamp, 1h), severityLevel | render timechart", "size": 0, "title": "Inbox activity and errors", "queryType": 0, "resourceType": "microsoft.insights/components"}, "name": "inbox"},
+    {"type": 3, "content": {"version": "KqlItem/1.0", "query": "requests | where timestamp > ago(24h) | summarize Requests=count(), Failures=countif(success == false), P95Ms=percentile(duration, 95) by name | order by Requests desc", "size": 0, "title": "API requests and latency", "queryType": 0, "resourceType": "microsoft.insights/components"}, "name": "requests"},
+    {"type": 3, "content": {"version": "KqlItem/1.0", "query": "traces | where timestamp > ago(7d) | where message startswith 'Daily reconciliation' | project timestamp, message, severityLevel | order by timestamp desc", "size": 0, "title": "Scheduled comparisons", "queryType": 0, "resourceType": "microsoft.insights/components"}, "name": "runs"}
+  ],
+  "fallbackResourceIds": ["__INSIGHTS_ID__"],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}
