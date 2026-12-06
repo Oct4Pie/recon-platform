@@ -14,8 +14,7 @@ public sealed class SqlCollection : ICollectionFixture<SqlFixture>;
 
 public sealed class SqlFixture : IAsyncLifetime
 {
-    private readonly MsSqlContainer _sql = new MsSqlBuilder()
-        .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
+    private readonly MsSqlContainer _sql = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
         .WithWaitStrategy(Wait.ForUnixContainer()
             .UntilCommandIsCompleted("/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "localhost", "-U", "sa",
                 "-P", "yourStrong(!)Password", "-Q", "SELECT 1"))
