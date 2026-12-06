@@ -1,0 +1,195 @@
+<div class="page-heading">
+  <div>
+    <h1>File inbox</h1>
+    <p>Upload source files and inspect rejected rows.</p>
+  </div>
+  <button (click)="refresh()" [disabled]="task.busy()">Refresh receipts</button>
+</div>
+@if (task.error()) {
+  <p class="notice error" role="alert">{{ task.error() }}</p>
+}
+@if (task.notice()) {
+  <p class="notice success" role="status">{{ task.notice() }}</p>
+}
+@if (api.canEdit()) {
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Upload a file</h2>
+        <p>CSV, fixed-width, JSON or FIX · Up to 8 MiB</p>
+      </div>
+    </div>
+    <form class="input-row" (ngSubmit)="upload()">
+      <label
+        >Source
+        <select name="source" [(ngModel)]="source">
+          <option value="internal">Internal</option>
+          <option value="external">External</option>
+        </select></label
+      >
+      <label
+        >Source file
+        <input type="file" accept=".csv,.fw,.json,.fix" (change)="choose($event)" required
+      /></label>
+      <button class="primary" type="submit" [disabled]="task.busy() || !file">Upload file</button>
+    </form>
+  </section>
+}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Receipts</h2>
+      <p>Files processed by the inbox worker</p>
+    </div>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Receipt</th>
+          <th>Source</th>
+          <th>Format</th>
+          <th>Accepted</th>
+          <th>Quarantined</th>
+          <th>Received</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (receipt of receipts(); track receipt.id) {
+          <tr>
+            <td>
+              <button class="link" (click)="open(receipt)" [disabled]="task.busy()">
+                #{{ receipt.id }}</button
+              ><small>{{ receipt.blobName }}</small>
+            </td>
+            <td>{{ receipt.side }}</td>
+            <td>{{ receipt.format }} · v{{ receipt.mappingVersion }}</td>
+            <td>{{ receipt.accepted }}</td>
+            <td>{{ receipt.rejected }}</td>
+            <td>{{ receipt.receivedAt | date: 'medium' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty">No files have been received.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (moreReceipts()) {
+    <button class="pagination" (click)="refresh(true)" [disabled]="task.busy()">
+      Older receipts
+    </button>
+  }
+</section>
+@if (selected(); as receipt) {
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Quarantine · Receipt #{{ receipt.id }}</h2>
+      <button (click)="selected.set(null)" [disabled]="task.busy()">Close</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Row</th>
+            <th>Reason</th>
+            <th>Original data</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>{{ row.line || 'File' }}</td>
+              <td>{{ row.reason }}</td>
+              <td>
+                <pre>{{ row.raw }}</pre>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="empty">No quarantined rows.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (moreRows()) {
+      <button class="pagination" (click)="open(receipt, true)" [disabled]="task.busy()">
+        More quarantined rows
+      </button>
+    }
+  </section>
+}
+@if (api.hasRole('Admin')) {
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Reference aliases</h2>
+        <p>Map source account and security codes to canonical codes.</p>
+      </div>
+      <button (click)="refreshAliases()" [disabled]="task.busy()">Load aliases</button>
+    </div>
+    <form class="input-row" (ngSubmit)="addAlias()">
+      <label
+        >Source
+        <select name="side" [(ngModel)]="alias.side">
+          <option>Internal</option>
+          <option>External</option>
+        </select></label
+      >
+      <label
+        >Type
+        <select name="kind" [(ngModel)]="alias.kind">
+          <option>Account</option>
+          <option>Security</option>
+        </select></label
+      >
+      <label
+        >Source code <input name="code" [(ngModel)]="alias.code" required maxlength="64"
+      /></label>
+      <label
+        >Canonical code
+        <input name="canonical" [(ngModel)]="alias.canonical" required maxlength="64"
+      /></label>
+      <label
+        >Effective from <input name="from" type="date" [(ngModel)]="alias.from" required
+      /></label>
+      <label>Ends before <input name="until" type="date" [(ngModel)]="alias.until" /></label>
+      <button class="primary" type="submit" [disabled]="task.busy()">Add alias</button>
+    </form>
+    @if (aliases().length) {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Source</th>
+              <th>Type</th>
+              <th>Source code</th>
+              <th>Canonical code</th>
+              <th>Effective from</th>
+              <th>Ends before</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of aliases(); track entry.id) {
+              <tr>
+                <td>{{ entry.side }}</td>
+                <td>{{ entry.kind }}</td>
+                <td>{{ entry.code }}</td>
+                <td>{{ entry.canonical }}</td>
+                <td>{{ entry.from }}</td>
+                <td>{{ entry.until || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @if (moreAliases()) {
+      <button class="pagination" (click)="refreshAliases(true)" [disabled]="task.busy()">
+        More aliases
+      </button>
+    }
+  </section>
+}

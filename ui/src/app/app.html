@@ -1,0 +1,47 @@
+<header class="masthead">
+  <div class="masthead-inner">
+    <a class="brand" href="/" aria-label="Recon Desk home"
+      ><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Recon Desk</a
+    >
+    @if (api.session(); as user) {
+      <nav aria-label="Console">
+        <button [class.current]="view() === 'workbench'" (click)="view.set('workbench')">
+          Reconciliation
+        </button>
+        <button [class.current]="view() === 'inbox'" (click)="view.set('inbox')">File inbox</button>
+      </nav>
+      <div class="identity">
+        @if (api.demo()) {
+          <label for="demo-user">Demo user</label>
+          <select id="demo-user" [value]="api.demoUser()" (change)="switchUser($event)">
+            <option value="alex">Alex · Analyst / Approver</option>
+            <option value="blair">Blair · Approver</option>
+            <option value="casey">Casey · Admin</option>
+          </select>
+        } @else {
+          <span>{{ user.name || user.id }}</span
+          ><button (click)="api.signOut()">Sign out</button>
+        }
+      </div>
+    }
+  </div>
+</header>
+<main>
+  @if (error()) {
+    <p class="notice error" role="alert">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p class="notice" role="status">Connecting to Recon Desk…</p>
+  } @else if (api.session()) {
+    @if (view() === 'workbench') {
+      <app-workbench />
+    } @else {
+      <app-inbox />
+    }
+  } @else if (!api.demo()) {
+    <section class="panel sign-in">
+      <h1>Trade and position reconciliation</h1>
+      <button class="primary" (click)="signIn()">Sign in with Microsoft</button>
+    </section>
+  }
+</main>

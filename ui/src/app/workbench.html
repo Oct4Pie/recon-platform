@@ -1,0 +1,310 @@
+<div class="page-heading">
+  <div>
+    <h1>Reconciliation</h1>
+    <p>Compare internal and external books, then investigate and resolve breaks.</p>
+  </div>
+  <button (click)="refresh()" [disabled]="task.busy()">Refresh runs</button>
+</div>
+@if (task.error()) {
+  <p class="notice error" role="alert">{{ task.error() }}</p>
+}
+@if (task.notice()) {
+  <p class="notice success" role="status">{{ task.notice() }}</p>
+}
+@if (api.canEdit()) {
+  <form class="panel controls" (ngSubmit)="compare()">
+    <div class="control-line">
+      <label>Business date <input type="date" name="date" [(ngModel)]="date" required /></label>
+      <button type="button" (click)="showRules = !showRules" [attr.aria-expanded]="showRules">
+        Match settings
+      </button>
+      <button class="primary" type="submit" [disabled]="task.busy()">Run comparison</button>
+    </div>
+    @if (showRules) {
+      <div class="settings">
+        <fieldset>
+          <legend>Match keys</legend>
+          <label><input type="checkbox" name="id" [(ngModel)]="rules.useId" /> Trade ID</label>
+          <label
+            ><input type="checkbox" name="account" [(ngModel)]="rules.useAccount" /> Account</label
+          >
+          <label
+            ><input type="checkbox" name="security" [(ngModel)]="rules.useSecurity" />
+            Security</label
+          >
+        </fieldset>
+        <label
+          >Quantity tolerance
+          <input
+            type="number"
+            name="quantity"
+            min="0"
+            step="0.000001"
+            [(ngModel)]="rules.quantity"
+            required
+        /></label>
+        <label
+          >Price tolerance
+          <input
+            type="number"
+            name="price"
+            min="0"
+            step="0.000001"
+            [(ngModel)]="rules.price"
+            required
+        /></label>
+        <label
+          >Settlement days
+          <input
+            type="number"
+            name="settlement"
+            min="0"
+            max="366"
+            [(ngModel)]="rules.settlementDays"
+            required
+        /></label>
+      </div>
+    }
+  </form>
+}
+
+@if (run(); as selected) {
+  <div class="stats">
+    <div class="panel stat">
+      <span>Internal rows</span><strong>{{ selected.internalRows | number }}</strong>
+    </div>
+    <div class="panel stat">
+      <span>External rows</span><strong>{{ selected.externalRows | number }}</strong>
+    </div>
+    <div class="panel stat good">
+      <span>Matched keys</span><strong>{{ selected.matched | number }}</strong>
+    </div>
+    <div class="panel stat attention">
+      <span>Breaks found</span><strong>{{ selected.breaks | number }}</strong>
+    </div>
+  </div>
+  <div class="workspace" [class.with-detail]="chosen()">
+    <section class="panel queue">
+      <div class="panel-head">
+        <div>
+          <h2>Break queue</h2>
+          <p>Business date {{ selected.businessDate }} · Run #{{ selected.id }}</p>
+        </div>
+        <div class="toolbar">
+          <button [disabled]="task.busy()" (click)="loadReport()">Daily summary</button>
+          <button [disabled]="task.busy()" (click)="exportCsv()">Export CSV</button>
+        </div>
+      </div>
+      @if (report(); as daily) {
+        <div class="notice daily">
+          <div>
+            <strong>Daily summary for {{ daily.run.businessDate }}</strong> · Latest run #{{
+              daily.run.id
+            }}
+          </div>
+          <span
+            >{{ daily.run.matched | number }} matched keys ·
+            {{ daily.run.breaks | number }} breaks.</span
+          >
+          @for (entry of daily.statuses; track entry.status) {
+            <span>{{ label(entry.status) }} {{ entry.count | number }}</span>
+          }
+          @for (entry of daily.differences; track entry.flags) {
+            <span>{{ label(entry.flags) }} {{ entry.count | number }}</span>
+          }
+          <button (click)="report.set(null)">Close summary</button>
+        </div>
+      }
+      <div class="filters">
+        <label
+          >Run history
+          <select
+            #runSelect
+            [value]="selected.id"
+            [disabled]="task.busy()"
+            (change)="chooseRun(runSelect.value)"
+          >
+            @for (entry of runs(); track entry.id) {
+              <option [value]="entry.id" [selected]="entry.id === selected.id">
+                #{{ entry.id }} · {{ entry.businessDate
+                }}{{ entry.scheduledSlot ? ' · scheduled' : '' }}
+              </option>
+            }
+          </select>
+        </label>
+        @if (moreRuns()) {
+          <button (click)="refresh(true)" [disabled]="task.busy()">Older runs</button>
+        }
+        <label
+          >Status
+          <select [(ngModel)]="status" [disabled]="task.busy()" (ngModelChange)="refreshBreaks()">
+            <option value="">All statuses</option>
+            <option>Open</option>
+            <option>Assigned</option>
+            <option>Escalated</option>
+            <option value="PendingApproval">Pending approval</option>
+            <option>Resolved</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Record</th>
+              <th scope="col">Account / Security</th>
+              <th scope="col">Difference</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of breaks(); track item.id) {
+              <tr [class.selected]="chosen()?.id === item.id">
+                <td>
+                  <button class="link" [disabled]="task.busy()" (click)="open(item)">
+                    {{ item.externalId || 'Position #' + item.id }}</button
+                  ><small>{{ item.kind }}</small>
+                </td>
+                <td>
+                  {{ item.account || '—' }}<small>{{ item.security || '—' }}</small>
+                </td>
+                <td>{{ label(item.flags) }}</td>
+                <td>
+                  <span class="status" [attr.data-state]="item.status">{{
+                    label(item.status)
+                  }}</span>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="empty">No breaks match this view.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (moreBreaks()) {
+        <button class="pagination" (click)="refreshBreaks(true)" [disabled]="task.busy()">
+          More breaks
+        </button>
+      }
+    </section>
+    @if (chosen(); as item) {
+      <section class="panel detail" aria-label="Break details">
+        <div class="panel-head">
+          <div>
+            <h2>{{ item.externalId || item.security || 'Position' }}</h2>
+            <p>Break #{{ item.id }} · {{ item.kind }}</p>
+          </div>
+          <button [disabled]="task.busy()" aria-label="Close break" (click)="chosen.set(null)">
+            Close
+          </button>
+        </div>
+        <div class="detail-body">
+          <div class="record-status">
+            <span class="status" [attr.data-state]="item.status">{{ label(item.status) }}</span
+            ><span>{{ item.assignee || 'Unassigned' }}</span>
+          </div>
+          <table class="comparison">
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Internal</th>
+                <th>External</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Rows</th>
+                <td>{{ item.internalCount }}</td>
+                <td>{{ item.externalCount }}</td>
+              </tr>
+              <tr>
+                <th>Quantity</th>
+                <td>{{ (item.internalQuantity | number: '1.0-6') ?? '—' }}</td>
+                <td>{{ (item.externalQuantity | number: '1.0-6') ?? '—' }}</td>
+              </tr>
+              <tr>
+                <th>Price</th>
+                <td>{{ (item.internalPrice | number: '1.0-6') ?? '—' }}</td>
+                <td>{{ (item.externalPrice | number: '1.0-6') ?? '—' }}</td>
+              </tr>
+              <tr>
+                <th>Settlement</th>
+                <td>{{ item.internalSettlement ?? '—' }}</td>
+                <td>{{ item.externalSettlement ?? '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+          @if (item.proposal) {
+            <p class="notice">
+              <strong>Adjustment by {{ item.proposedBy }}</strong
+              ><br />{{ item.proposal }}
+            </p>
+          }
+          <form class="actions" (ngSubmit)="apply()">
+            <label
+              >Workflow action
+              <select name="action" [(ngModel)]="action" [disabled]="task.busy()">
+                <option value="">Choose an action</option>
+                <option>Comment</option>
+                @if (item.status === 'PendingApproval' && api.canApprove()) {
+                  <option>Approve</option>
+                  <option>Reject</option>
+                }
+                @if (
+                  item.status !== 'PendingApproval' && item.status !== 'Resolved' && api.canEdit()
+                ) {
+                  <option>Assign</option>
+                  <option>Escalate</option>
+                  <option>Resolve</option>
+                  <option value="Propose">Propose adjustment</option>
+                }
+              </select>
+            </label>
+            @if (action === 'Assign') {
+              <label
+                >Assignee <input name="assignee" [(ngModel)]="assignee" required maxlength="128"
+              /></label>
+            }
+            @if (action) {
+              <label
+                >Note
+                <textarea
+                  name="note"
+                  [(ngModel)]="note"
+                  [required]="action !== 'Assign'"
+                  maxlength="2000"
+                  rows="3"
+                ></textarea>
+              </label>
+              <button class="primary" [disabled]="task.busy()" type="submit">Apply action</button>
+            }
+          </form>
+          <h3>Audit trail</h3>
+          <ol class="history">
+            @for (entry of audit(); track entry.id) {
+              <li>
+                <strong>{{ entry.action }}</strong> · {{ entry.actor
+                }}<small>{{ entry.at | date: 'medium' }}</small>
+                @if (noteFrom(entry)) {
+                  <p>{{ noteFrom(entry) }}</p>
+                }
+              </li>
+            } @empty {
+              <li>There are no workflow updates yet.</li>
+            }
+          </ol>
+          @if (moreAudit()) {
+            <button (click)="refreshAudit()" [disabled]="task.busy()">Older events</button>
+          }
+        </div>
+      </section>
+    }
+  </div>
+} @else {
+  <section class="panel empty">
+    <h2>No reconciliation runs</h2>
+    <p>Upload source files in File inbox, then run a comparison for their business date.</p>
+  </section>
+}

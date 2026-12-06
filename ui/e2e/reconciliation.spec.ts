@@ -1,0 +1,128 @@
+import { createHash } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+
+test('a Blob-triggered file creates an audited break which another operator can approve', async ({
+  page,
+  request,
+}) => {
+  const analyst = { 'X-Demo-User': 'alex' };
+  const admin = { 'X-Demo-User': 'casey' };
+  const suffix = String(Date.now());
+  const date = new Date(Date.UTC(2090, 0, 1) + (Date.now() % 10_000) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const id = 'PLAY-' + suffix;
+  for (const side of ['Internal', 'External']) {
+    for (const [kind, code] of [
+      ['Account', 'AC'],
+      ['Security', 'SEC'],
+    ]) {
+      const response = await request.post('/api/aliases', {
+        headers: admin,
+        data: { side, kind, code: code + suffix, canonical: code, from: '2020-01-01' },
+      });
+      expect(response.ok(), await response.text()).toBeTruthy();
+    }
+  }
+
+  const header = 'kind,id,account,security,date,quantity,price,settlement\n';
+  const internal = Buffer.from(
+    header + `trade,${id},AC${suffix},SEC${suffix},${date},50,12,${date}\nbad,row`,
+  );
+  const external = Buffer.from(
+    JSON.stringify([
+      {
+        kind: 'trade',
+        id,
+        account: 'AC' + suffix,
+        security: 'SEC' + suffix,
+        date,
+        quantity: 40,
+        price: 12,
+        settlement: date,
+      },
+    ]),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'File inbox' }).click();
+  await page
+    .getByLabel('Source file')
+    .setInputFiles({ name: 'book.csv', mimeType: 'text/csv', buffer: internal });
+  await page.getByRole('button', { name: 'Upload file' }).click();
+  await expect(page.getByRole('status')).toContainText('Uploaded book.csv');
+  const replay = await request.post('/api/files?name=internal-replay.csv', {
+    headers: analyst,
+    data: internal,
+  });
+  expect(replay.status()).toBe(202);
+  const custody = await request.post('/api/files?name=external-custody.json', {
+    headers: analyst,
+    data: external,
+  });
+  expect(custody.status()).toBe(202);
+
+  const hash = createHash('sha256').update(internal).digest('hex').toUpperCase();
+  const externalHash = createHash('sha256').update(external).digest('hex').toUpperCase();
+  type Receipt = { id: number; hash: string; accepted: number; rejected: number };
+  let receipts: Receipt[] = [];
+  await expect
+    .poll(
+      async () => {
+        receipts = (await (
+          await request.get('/api/receipts', { headers: analyst })
+        ).json()) as Receipt[];
+        return receipts.filter((r) => [hash, externalHash].includes(r.hash)).length;
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(2);
+  const receipt = receipts.find((r) => r.hash === hash)!;
+  expect(receipt).toMatchObject({ accepted: 1, rejected: 1 });
+  await page.getByRole('button', { name: 'Refresh receipts' }).click();
+  await page.getByRole('button', { name: '#' + receipt.id, exact: true }).click();
+  await expect(page.getByText('CSV records must contain eight fields.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Reconciliation', exact: true }).click();
+  await page.getByLabel('Business date').fill(date);
+  await page.getByRole('button', { name: 'Run comparison' }).click();
+  await page.getByRole('button', { name: id, exact: true }).click();
+  const details = page.getByRole('region', { name: 'Break details' });
+  const action = details.getByLabel('Workflow action');
+  const note = details.getByLabel('Note');
+  const apply = details.getByRole('button', { name: 'Apply action' });
+  await expect(details.getByText('50', { exact: true })).toBeVisible();
+  await action.selectOption('Assign');
+  await details.getByLabel('Assignee').fill('Alex');
+  await apply.click();
+  await expect(details.getByText('Assigned', { exact: true })).toBeVisible();
+  await action.selectOption('Comment');
+  await note.fill('Confirmed custodian statement.');
+  await apply.click();
+  await expect(details.getByText('Confirmed custodian statement.')).toBeVisible();
+  await action.selectOption('Escalate');
+  await note.fill('Adjustments team review.');
+  await apply.click();
+  await expect(details.getByText('Escalated', { exact: true })).toBeVisible();
+  await action.selectOption('Propose');
+  await note.fill('Correct position by ten units.');
+  await apply.click();
+  await expect(details.getByText('Pending Approval', { exact: true })).toBeVisible();
+  await action.selectOption('Approve');
+  await note.fill('Self approval should fail.');
+  await apply.click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Another operator must review your adjustment.',
+  );
+
+  await page.getByLabel('Demo user').selectOption('blair');
+  await expect(page.getByRole('button', { name: 'Run comparison' })).toHaveCount(0);
+  await note.fill('Approved against the statement.');
+  await apply.click();
+  await expect(details.getByText('Resolved', { exact: true })).toBeVisible();
+  await expect(details.getByText('Approved against the statement.')).toBeVisible();
+  await page.getByRole('button', { name: 'Daily summary' }).click();
+  await expect(page.getByText(`Daily summary for ${date}`)).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  expect((await download).suggestedFilename()).toMatch(/^run-\d+\.csv$/);
+});

@@ -1,0 +1,136 @@
+.controls {
+  padding: 16px 19px;
+  margin-bottom: 18px;
+}
+.control-line,
+.settings,
+.filters,
+.record-status {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.settings {
+  margin-top: 17px;
+}
+.settings input[type='number'] {
+  width: 120px;
+}
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 5px 9px 8px;
+}
+fieldset label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  margin-bottom: 19px;
+}
+.stat {
+  padding: 16px 19px;
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+}
+.stat strong {
+  color: var(--ink);
+  font-size: 30px;
+  font-weight: 720;
+}
+.stat.good strong {
+  color: #076e54;
+}
+.stat.attention strong {
+  color: #a64c14;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.workspace.with-detail {
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+}
+.filters {
+  padding: 0 19px 16px;
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.daily {
+  display: flex;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 19px 16px;
+}
+.detail-body {
+  padding: 0 18px 18px;
+}
+.record-status {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.comparison {
+  margin-bottom: 15px;
+}
+.comparison :is(th, td) {
+  padding: 8px;
+  font-size: 13px;
+}
+.comparison tbody th {
+  text-align: left;
+  color: var(--muted);
+}
+.actions {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+}
+.actions button {
+  justify-self: start;
+}
+.history {
+  padding-left: 0;
+  list-style: none;
+}
+.history li {
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.history p {
+  margin: 4px 0 0;
+}
+tr.selected td {
+  background: #eeedff;
+}
+.pagination {
+  margin: 14px 19px;
+}
+@media (max-width: 970px) {
+  .workspace.with-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 620px) {
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .stat {
+    padding: 12px;
+  }
+}

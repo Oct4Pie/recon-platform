@@ -1,0 +1,197 @@
+:root {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #1c2640;
+  background: #f4f6fb;
+  --ink: #1c2640;
+  --muted: #54627c;
+  --border: #dce2ee;
+  --accent: #5141d8;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-size: 14px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 39px);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  font-weight: 750;
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.022em;
+}
+h3 {
+  font-size: 15px;
+}
+h1 + p,
+h2 + p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #cbd5e5;
+  background: white;
+  border-radius: 7px;
+  padding: 8px 11px;
+}
+textarea {
+  resize: vertical;
+}
+button {
+  font-weight: 650;
+  cursor: pointer;
+}
+button:hover:not(:disabled) {
+  border-color: #8b83df;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+:focus-visible {
+  outline: 3px solid #a398fa;
+  outline-offset: 2px;
+}
+button.primary {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+button.primary:hover:not(:disabled) {
+  background: #4333c3;
+}
+button.link {
+  background: transparent;
+  color: #4133ba;
+  border: none;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.page-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.panel {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  box-shadow: 0 2px 3px #22285507;
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 19px;
+}
+.notice {
+  padding: 11px 14px;
+  border-radius: 7px;
+  background: #f0efff;
+  color: #3d3386;
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.notice.error {
+  background: #fff0ee;
+  color: #992d2c;
+}
+.notice.success {
+  background: #e7f7ef;
+  color: #086449;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+th,
+td {
+  padding: 12px 15px;
+  border-bottom: 1px solid #e9edf5;
+  text-align: left;
+  vertical-align: top;
+}
+thead th {
+  background: #f8f9fd;
+  color: #4b5873;
+  font-weight: 650;
+  font-size: 12px;
+  white-space: nowrap;
+}
+tbody tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.empty {
+  text-align: center;
+  padding: 30px 12px;
+  color: var(--muted);
+}
+.status {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+  font-weight: 650;
+  font-size: 12px;
+  background: #eef1f7;
+  color: #47536a;
+}
+.status[data-state='Open'] {
+  background: #fff1df;
+  color: #8d4d12;
+}
+.status[data-state='PendingApproval'] {
+  background: #f0ecff;
+  color: #503bb1;
+}
+.status[data-state='Escalated'] {
+  background: #ffebe9;
+  color: #92362b;
+}
+.status[data-state='Resolved'] {
+  background: #e0f5eb;
+  color: #07644a;
+}
