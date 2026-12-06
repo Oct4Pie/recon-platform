@@ -1,8 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Recon.Core;
 using Xunit;
@@ -110,12 +109,7 @@ public sealed class IntegrationTests(SqlFixture fixture)
         var run = await new Reconciliation(db).RunAsync(new(2025, 6, 1), new(), "test", Ct);
         var item = await db.Breaks.AsNoTracking().SingleAsync(x => x.RunId == run.Id, Ct);
 
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-            .UseEnvironment("Development")
-            .UseSetting("Demo:Enabled", "true")
-            .UseSetting("Workers:DisableIngestion", "true")
-            .UseSetting("Workers:DisableSchedule", "true")
-            .UseSetting("ConnectionStrings:Recon", fixture.ConnectionString));
+        await using var factory = fixture.Api();
         using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/runs", Ct)).StatusCode);
 
@@ -144,6 +138,42 @@ public sealed class IntegrationTests(SqlFixture fixture)
             await db.Breaks.Where(x => x.Id == item.Id).Select(x => x.Status).SingleAsync(Ct));
         Assert.Equal(new[] { "alex", "blair" }, await db.Audit.Where(x => x.Entity == "break" && x.EntityId == item.Id)
             .OrderBy(x => x.Id).Select(x => x.Actor).ToArrayAsync(Ct));
+    }
+
+    [Theory]
+    [InlineData(null, BreakStatus.Open)]
+    [InlineData("Operations", BreakStatus.Assigned)]
+    public async Task RejectionReopensWithExistingAssignmentAndKeepsProposalInAudit(
+        string? assignee, BreakStatus expectedStatus)
+    {
+        var item = await fixture.SeedBreakAsync();
+        await using var db = fixture.Open();
+        var workflow = new Workflow(db);
+        var analyst = new Operator("alex", CanEdit: true, CanApprove: false);
+        var reviewer = new Operator("blair", CanEdit: false, CanApprove: true);
+        if (assignee is not null)
+            item = await workflow.ChangeAsync(item.Id, new(BreakAction.Assign, item.Version, null, assignee), analyst, Ct);
+        item = await workflow.ChangeAsync(item.Id,
+            new(BreakAction.Propose, item.Version, "Adjust quantity to 15", null), analyst, Ct);
+        var pendingVersion = item.Version;
+
+        await Assert.ThrowsAsync<ConflictException>(() => workflow.ChangeAsync(item.Id,
+            new(BreakAction.Resolve, pendingVersion, "Skip review", null), analyst, Ct));
+        var rejected = await workflow.ChangeAsync(item.Id,
+            new(BreakAction.Reject, pendingVersion, "Wrong reference", null), reviewer, Ct);
+        Assert.Equal(expectedStatus, rejected.Status);
+        Assert.Equal(assignee, rejected.Assignee);
+        Assert.Null(rejected.ProposedBy);
+        Assert.Null(rejected.Proposal);
+
+        var events = await db.Audit.Where(x => x.Entity == "break" && x.EntityId == item.Id)
+            .OrderBy(x => x.Id).ToArrayAsync(Ct);
+        Assert.Equal(assignee is null ? new[] { "Propose", "Reject" } : ["Assign", "Propose", "Reject"],
+            events.Select(x => x.Action));
+        Assert.Equal("blair", events[^1].Actor);
+        using var review = JsonDocument.Parse(events[^1].Details);
+        Assert.Equal("alex", review.RootElement.GetProperty("Proposer").GetString());
+        Assert.Equal("Adjust quantity to 15", review.RootElement.GetProperty("Proposal").GetString());
     }
 
     private async Task AddAliases(Side side, string account, string security,
