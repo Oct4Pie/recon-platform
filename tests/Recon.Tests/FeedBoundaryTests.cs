@@ -51,6 +51,21 @@ public sealed class FeedBoundaryTests
     }
 
     [Fact]
+    public void JsonQuarantinesInvalidUnicodeAndKeepsOtherRows()
+    {
+        const string invalid = """{"id":"\uD800"}""";
+        const string valid = """
+            {"kind":"trade","id":"T1","account":"AC","security":"SEC","date":"20240301",
+             "quantity":"1","price":"2","settlement":"20240301"}
+            """;
+        var bytes = Encoding.UTF8.GetBytes($"[{invalid},{valid}]");
+        Assert.Collection(Feed.Parse(FileFormat.Json, bytes),
+            failure => Assert.Equal((1, invalid, "Invalid Unicode escape in JSON record."),
+                (failure.Line, failure.Raw, failure.Error)),
+            success => Assert.Equal((2, "T1"), (success.Line, Normalize(success).ExternalId)));
+    }
+
+    [Fact]
     public void MappingPreservesSignedSqlEndpointsAndLeapDay()
     {
         var row = new FeedRow(7, "", [" position ", "", "ac", "sec", "2024-02-29",

@@ -174,30 +174,45 @@ public static class Feed
             using var doc = JsonDocument.Parse(text);
             if (doc.RootElement.ValueKind != JsonValueKind.Array)
                 return [new(0, text, null, "Expected a JSON array.")];
-            var rows = doc.RootElement.EnumerateArray().Select((item, index) =>
+            var rows = new List<FeedRow>();
+            foreach (var item in doc.RootElement.EnumerateArray())
             {
+                var line = rows.Count + 1;
                 var raw = item.GetRawText();
                 if (item.ValueKind != JsonValueKind.Object)
-                    return new FeedRow(index + 1, raw, null, "Expected a JSON object.");
-                var values = Fields.Select(field =>
                 {
-                    if (!item.TryGetProperty(field, out var value))
-                        return "";
-                    return value.ValueKind switch
-                    {
-                        JsonValueKind.String => value.GetString()!,
-                        JsonValueKind.Number => value.GetRawText(),
-                        _ => ""
-                    };
-                }).ToArray();
-                return new FeedRow(index + 1, raw, values);
-            }).ToArray();
-            return rows.Length == 0 ? [new(0, "", null, "File contains no records.")] : rows;
+                    rows.Add(new(line, raw, null, "Expected a JSON object."));
+                    continue;
+                }
+                try
+                {
+                    var values = Fields.Select(field => JsonField(item, field)).ToArray();
+                    rows.Add(new(line, raw, values));
+                }
+                catch (InvalidOperationException)
+                {
+                    // JsonDocument can defer validation of escaped Unicode until it decodes a property.
+                    rows.Add(new(line, raw, null, "Invalid Unicode escape in JSON record."));
+                }
+            }
+            return rows.Count == 0 ? [new(0, "", null, "File contains no records.")] : rows;
         }
         catch (JsonException)
         {
             return [new(0, text, null, "Invalid JSON document.")];
         }
+    }
+
+    private static string JsonField(JsonElement item, string field)
+    {
+        if (!item.TryGetProperty(field, out var value))
+            return "";
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString()!,
+            JsonValueKind.Number => value.GetRawText(),
+            _ => ""
+        };
     }
 }
 
