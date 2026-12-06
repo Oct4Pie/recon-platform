@@ -17,6 +17,13 @@ trap 'exit 130' INT TERM
 for _ in {1..180}; do
   if grep -q 'InboxTrigger: blobTrigger' .local/logs/functions.log 2>/dev/null &&
     curl -fsS http://127.0.0.1:5080/health >/dev/null 2>&1; then
+    npm --prefix ui run lint
+    npm --prefix ui run typecheck
+    if [[ "${CI:-}" == true && "$(uname -s)" == Linux ]]; then
+      (cd ui && npx --no-install playwright install --with-deps chromium)
+    else
+      (cd ui && npx --no-install playwright install chromium)
+    fi
     npm --prefix ui test
     exit
   fi

@@ -33,26 +33,19 @@ jobs:
           dotnet restore
           dotnet build --no-restore
           dotnet format --verify-no-changes --no-restore
-      - name: Test .NET and SQL Server
-        run: dotnet test --no-build --logger 'console;verbosity=normal'
-      - name: Check Angular and browser test types
-        run: |
-          npm --prefix ui ci
-          npm --prefix ui run lint
-          npm --prefix ui run typecheck
-          npm --prefix ui audit --omit=dev --audit-level=high
-      - name: Run browser tests through the emulators
-        run: |
-          cd ui
-          npx playwright install --with-deps chromium
-          cd ..
-          ./scripts/test-browser.sh
+      - name: Run the local test suite
+        run: ./scripts/test.sh
+      - name: Check production dependencies
+        run: npm --prefix ui audit --omit=dev --audit-level=high
       - name: Validate Azure template and build deployment ZIPs
         run: |
           az bicep build --file infra/main.bicep --outfile .local/main.arm.json
           ./scripts/package-cloud.sh
-          ./scripts/verify-migration.sh
           docker compose config --quiet
+          export COMPOSE_PROJECT_NAME=recon-release-check
+          trap 'docker compose down --volumes' EXIT
+          docker compose up -d --wait sql
+          ./scripts/verify-migration.sh
       - name: Upload test diagnostics
         if: always()
         uses: actions/upload-artifact@v4

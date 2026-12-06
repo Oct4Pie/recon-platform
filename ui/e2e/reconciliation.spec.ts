@@ -126,3 +126,88 @@ test('a Blob-triggered file creates an audited break which another operator can 
   await page.getByRole('button', { name: 'Export CSV' }).click();
   expect((await download).suggestedFilename()).toMatch(/^run-\d+\.csv$/);
 });
+
+test('a stale browser edit can be retried after reopening the break', async ({ page, request }) => {
+  const analyst = { 'X-Demo-User': 'alex' };
+  const admin = { 'X-Demo-User': 'casey' };
+  const date = '2077-02-03';
+  const id = 'STALE-' + Date.now();
+  for (const [kind, code] of [
+    ['Account', id],
+    ['Security', id],
+  ]) {
+    const response = await request.post('/api/aliases', {
+      headers: admin,
+      data: { side: 'Internal', kind, code, canonical: code, from: date },
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+  }
+  const input = Buffer.from(
+    JSON.stringify([
+      {
+        kind: 'trade',
+        id,
+        account: id,
+        security: id,
+        date,
+        quantity: 50,
+        price: 12,
+        settlement: date,
+      },
+    ]),
+  );
+  const upload = await request.post('/api/files?name=internal-stale.json', {
+    headers: analyst,
+    data: input,
+  });
+  expect(upload.status()).toBe(202);
+  const { hash } = (await upload.json()) as { hash: string };
+  await expect
+    .poll(
+      async () => {
+        const receipts = (await (
+          await request.get('/api/receipts', { headers: analyst })
+        ).json()) as { hash: string; accepted: number }[];
+        return receipts.find((receipt) => receipt.hash === hash)?.accepted;
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(1);
+
+  const comparison = await request.post('/api/runs', {
+    headers: analyst,
+    data: { businessDate: date },
+  });
+  expect(comparison.ok(), await comparison.text()).toBeTruthy();
+  const run = (await comparison.json()) as { id: number };
+  const breaks = (await (
+    await request.get(`/api/runs/${run.id}/breaks`, { headers: analyst })
+  ).json()) as { id: number; externalId: string; version: string }[];
+  const item = breaks.find((row) => row.externalId === id)!;
+
+  await page.goto('/');
+  const open = page.getByRole('button', { name: id, exact: true });
+  await open.click();
+  const details = page.getByRole('region', { name: 'Break details' });
+  const action = details.getByLabel('Workflow action');
+  const note = details.getByLabel('Note');
+  const apply = details.getByRole('button', { name: 'Apply action' });
+  await action.selectOption('Resolve');
+  await note.fill('Verified the source record.');
+
+  const intervening = await request.post(`/api/breaks/${item.id}/actions`, {
+    headers: admin,
+    data: { action: 'Assign', version: item.version, assignee: 'Casey' },
+  });
+  expect(intervening.ok(), await intervening.text()).toBeTruthy();
+  await apply.click();
+  await expect(page.getByRole('alert')).toContainText('The break changed. Reload it and retry.');
+
+  await open.click();
+  await expect(details.getByText('Assigned', { exact: true })).toBeVisible();
+  await action.selectOption('Resolve');
+  await note.fill('Verified the source record.');
+  await apply.click();
+  await expect(details.getByText('Resolved', { exact: true })).toBeVisible();
+  await expect(details.getByText('Verified the source record.')).toHaveCount(1);
+});
