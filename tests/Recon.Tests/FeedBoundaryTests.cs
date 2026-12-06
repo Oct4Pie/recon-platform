@@ -23,7 +23,7 @@ public sealed class FeedBoundaryTests
     }
 
     [Fact]
-    public void AFileWithInvalidUtf8CannotProduceAcceptedRows()
+    public void RejectsInvalidUtf8()
     {
         var bytes = Encoding.UTF8.GetBytes(Header + "\ntrade,T1,AC,SEC,20240229,1,2,20240301\n");
         var row = Assert.Single(Feed.Parse(FileFormat.Csv, [.. bytes, 0xc3, 0x28]));
@@ -33,7 +33,7 @@ public sealed class FeedBoundaryTests
     }
 
     [Fact]
-    public void CsvRecoversAfterBadRowWithoutShiftingPhysicalLineNumbers()
+    public void CsvRecoveryKeepsLineNumbers()
     {
         const string malformed = "trade,bad";
         var bytes = Encoding.UTF8.GetBytes($"\uFEFF{Header}\r\n{malformed}\r\n\r\ntrade,T1,AC,SEC,20240229,1,2,20240301");
@@ -82,7 +82,7 @@ public sealed class FeedBoundaryTests
     [InlineData("2024-02-29", "0.0000001", "quantity")]
     [InlineData("2024-02-29", "1,25", "quantity")]
     [InlineData("2024-02-29", "1e2", "quantity")]
-    public void MappingRejectsInvalidBusinessDatesAndAmounts(string date, string quantity, string field)
+    public void MappingRejectsInvalidDatesAndAmounts(string date, string quantity, string field)
     {
         var row = new FeedRow(1, "", ["trade", "T1", "AC", "SEC", date, quantity, "1", "20240301"]);
         Assert.StartsWith(field, Assert.Throws<InputException>(() => Normalize(row)).Message);

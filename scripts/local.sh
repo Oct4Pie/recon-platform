@@ -14,7 +14,6 @@ fn=
 started_colima=false
 compose_started=false
 local_docker_config=
-# Called by the EXIT trap.
 # shellcheck disable=SC2329
 cleanup() {
   local result=$?

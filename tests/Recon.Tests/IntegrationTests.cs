@@ -15,7 +15,7 @@ public sealed class IntegrationTests(SqlFixture fixture)
     private const string Header = "kind,id,account,security,date,quantity,price,settlement\n";
 
     [Fact]
-    public async Task MigrationsAndAppendOnlyAuditAreEnforcedBySqlServer()
+    public async Task MigrationMakesAuditAppendOnly()
     {
         await using var db = fixture.Open();
         Assert.Single(await db.Database.GetAppliedMigrationsAsync(Ct));
@@ -31,7 +31,7 @@ public sealed class IntegrationTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task ConcurrentReplaysCommitOneReceiptAndRespectExclusiveReferenceEnd()
+    public async Task ConcurrentReplayRespectsAliasEnd()
     {
         await AddAliases(Side.Internal, "REPLAY", "ASSET", new(2024, 1, 1), new(2024, 2, 1));
         await using (var db = fixture.Open())
@@ -64,7 +64,7 @@ public sealed class IntegrationTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task MatchesInclusiveTolerancesFlagsDuplicatesAndKeepsPositionsSeparate()
+    public async Task MatchingHandlesLimitsDuplicatesAndPositions()
     {
         await AddAliases(Side.Internal, "MATCH-I", "ASSET-I");
         await AddAliases(Side.External, "MATCH-E", "ASSET-E");
@@ -100,7 +100,7 @@ public sealed class IntegrationTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task HttpPoliciesAndRowVersionEnforceFourEyesAndRejectStaleWrites()
+    public async Task ApprovalRejectsSelfReviewAndStaleWrites()
     {
         await AddAliases(Side.Internal, "WORKFLOW", "WORK-ASSET");
         await Ingest("internal-workflow.csv", Header +
@@ -143,7 +143,7 @@ public sealed class IntegrationTests(SqlFixture fixture)
     [Theory]
     [InlineData(null, BreakStatus.Open)]
     [InlineData("Operations", BreakStatus.Assigned)]
-    public async Task RejectionReopensWithExistingAssignmentAndKeepsProposalInAudit(
+    public async Task RejectionKeepsAssignmentAndAudit(
         string? assignee, BreakStatus expectedStatus)
     {
         var item = await fixture.SeedBreakAsync();

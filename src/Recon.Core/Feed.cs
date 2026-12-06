@@ -65,7 +65,6 @@ public static class Feed
 
     public static IEnumerable<FeedRow> Parse(FileFormat format, byte[] bytes)
     {
-        IReadOnlyList<FeedRow> AtFileLevel(string reason) => [new(0, "", null, reason)];
         string text;
         try
         {
@@ -73,11 +72,11 @@ public static class Feed
         }
         catch (DecoderFallbackException)
         {
-            return AtFileLevel("Invalid UTF-8.");
+            return [new(0, "", null, "Invalid UTF-8.")];
         }
 
         if (string.IsNullOrWhiteSpace(text))
-            return AtFileLevel("File contains no records.");
+            return [new(0, "", null, "File contains no records.")];
         return format == FileFormat.Json ? ParseJson(text) : ParseLines(format, text);
     }
 
@@ -143,13 +142,14 @@ public static class Feed
     {
         if (raw.Length != Widths.Sum())
             throw new InputException("Fixed-width records must contain 97 characters.");
-        var position = 0;
-        return Widths.Select(width =>
+        var fields = new string[Widths.Length];
+        var offset = 0;
+        for (var i = 0; i < Widths.Length; i++)
         {
-            var value = raw.Substring(position, width);
-            position += width;
-            return value;
-        }).ToArray();
+            fields[i] = raw.Substring(offset, Widths[i]);
+            offset += Widths[i];
+        }
+        return fields;
     }
 
     private static string[] Fix(string raw)
@@ -230,36 +230,32 @@ public static class Mapping
     }
 
     public static BookRecord Normalize(int version, FeedRow row, Receipt receipt,
-        Func<ReferenceKind, string, DateOnly, string> resolve) => version switch
-        {
-            1 => NormalizeV1(row, receipt, resolve),
-            _ => throw new InputException("Unsupported mapping version.")
-        };
-
-    private static BookRecord NormalizeV1(FeedRow row, Receipt receipt,
         Func<ReferenceKind, string, DateOnly, string> resolve)
     {
-        var v = row.Values!;
-        var kind = v[0].Trim().ToUpperInvariant() switch
+        if (version != CurrentVersion)
+            throw new InputException("Unsupported mapping version.");
+
+        var values = row.Values!;
+        var kind = values[0].Trim().ToUpperInvariant() switch
         {
             "T" or "TRADE" => RecordKind.Trade,
             "P" or "POSITION" => RecordKind.Position,
             _ => throw new InputException("kind must be trade or position.")
         };
-        var date = Date(v[4], "date");
+        var date = Date(values[4], "date");
         return new()
         {
             ReceiptId = receipt.Id,
             Side = receipt.Side,
             Line = row.Line,
             Kind = kind,
-            ExternalId = kind == RecordKind.Position ? "" : Code(v[1], "id"),
+            ExternalId = kind == RecordKind.Position ? "" : Code(values[1], "id"),
             BusinessDate = date,
-            Account = resolve(ReferenceKind.Account, Code(v[2], "account"), date),
-            Security = resolve(ReferenceKind.Security, Code(v[3], "security"), date),
-            Quantity = Number(v[5], "quantity"),
-            Price = Number(v[6], "price"),
-            Settlement = Date(v[7], "settlement")
+            Account = resolve(ReferenceKind.Account, Code(values[2], "account"), date),
+            Security = resolve(ReferenceKind.Security, Code(values[3], "security"), date),
+            Quantity = Number(values[5], "quantity"),
+            Price = Number(values[6], "price"),
+            Settlement = Date(values[7], "settlement")
         };
     }
 

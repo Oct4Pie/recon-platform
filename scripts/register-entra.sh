@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run once in the target tenant before the first Azure deployment.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${RECON_REDIRECT_URI:?Set this to the HTTPS API app origin from docs/NEXT_STEPS.md.}"

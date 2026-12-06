@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Source from the repository root.
 export PATH="$PWD/.local/func:$HOME/.dotnet:$PATH"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 export FUNCTIONS_WORKER_RUNTIME=dotnet-isolated

@@ -21,7 +21,7 @@ namespace Recon.Tests;
 public sealed class ApiPolicyTests(SqlFixture fixture)
 {
     [Fact]
-    public async Task AnonymousAndUnknownUsersCannotReadOperationalData()
+    public async Task ReadsRequireAKnownOperator()
     {
         var item = await fixture.SeedBreakAsync();
         await using var factory = fixture.Api();
@@ -44,7 +44,7 @@ public sealed class ApiPolicyTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task OperatorsCanReadSharedBreaksButOnlyPermittedRolesCanWrite()
+    public async Task WriteAccessDependsOnRole()
     {
         var item = await fixture.SeedBreakAsync();
         await using var factory = fixture.Api();
@@ -70,7 +70,7 @@ public sealed class ApiPolicyTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task ProductionRequiresSignedTokensForTheTenantAudienceScopeAndOperator()
+    public async Task ProductionValidatesTokenClaims()
     {
         const string tenant = "ad2ca982-6367-4118-85d0-a70307463aa6";
         const string audience = "3f2aeebc-5457-4308-8218-075992143538";
@@ -118,7 +118,7 @@ public sealed class ApiPolicyTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task MalformedCommandsAndMissingBreaksDoNotCreateAuditEvents()
+    public async Task InvalidCommandsLeaveNoAudit()
     {
         var item = await fixture.SeedBreakAsync();
         await using var factory = fixture.Api();

@@ -14,7 +14,7 @@ public sealed class MatchingPropertyTests(SqlFixture fixture)
     [InlineData(42)]
     [InlineData(27183)]
     [InlineData(90210)]
-    public async Task SqlAgreesWithReferenceComparisonForEverySupportedKey(int seed)
+    public async Task SqlMatchesReferenceForAllKeys(int seed)
     {
         var date = new DateOnly(2025, 10, 1).AddDays(seed % 29);
         var random = new Random(seed);
@@ -66,7 +66,7 @@ public sealed class MatchingPropertyTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task ConcurrentSchedulersShareOneEmptyRunAndAudit()
+    public async Task ConcurrentSchedulersShareOneRun()
     {
         var date = new DateOnly(2050, 2, 1);
         var slot = date.AddDays(1);

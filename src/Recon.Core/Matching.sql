@@ -1,4 +1,3 @@
--- One row per side and configured key, even when a side contains duplicate keys.
 WITH SideGroups AS
 (
     SELECT Side, Kind,

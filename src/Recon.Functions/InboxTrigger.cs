@@ -24,6 +24,7 @@ public sealed class InboxTrigger(ServiceBusClient bus, ILogger<InboxTrigger> log
             }, ct);
             log.LogInformation("Queued inbox file {Blob} ({Size} bytes)", name, bytes.Length);
         }
+        // Azure Monitor matches this trace before the host retries the trigger.
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             log.LogError(ex, "Failed to queue inbox file {Blob}", name);

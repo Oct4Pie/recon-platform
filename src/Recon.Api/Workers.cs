@@ -59,12 +59,13 @@ public sealed class InboxWorker(ServiceBusClient bus, BlobServiceClient storage,
         }
         catch (Exception ex) when (ex is InputException or JsonException)
         {
-            log.LogError(ex, "Failed ingestion. Dead-lettering invalid file notice.");
+            log.LogError(ex, "Failed ingestion: invalid notice");
             await args.DeadLetterMessageAsync(args.Message, "InvalidFile", ex.Message, ct);
         }
+        // Azure Monitor matches this trace before the processor handles the retry.
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            log.LogError(ex, "Failed ingestion. The broker will redeliver if the lock is still valid.");
+            log.LogError(ex, "Failed ingestion");
             throw;
         }
     }

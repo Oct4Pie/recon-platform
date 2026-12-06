@@ -14,7 +14,7 @@ public sealed class IngestionRecoveryTests(SqlFixture fixture)
     private static readonly CancellationToken Ct = CancellationToken.None;
 
     [Fact]
-    public async Task FailureAfterFlushingRowsRollsBackEverythingAndReplayCommits()
+    public async Task FailedIngestRollsBackBeforeReplay()
     {
         await AddAliasesAsync(Side.Internal, "RECOVERY");
         var valid = Enumerable.Range(1, 1001).Select(i => $"trade,T{i},RECOVERY,RECOVERY-ASSET,{Date:yyyy-MM-dd},1,2,{Date:yyyy-MM-dd}");
@@ -43,7 +43,7 @@ public sealed class IngestionRecoveryTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task DigestMismatchWritesNothingAndIdenticalBytesAreDistinctBySideAndFormat()
+    public async Task ReceiptKeyIncludesSideAndFormat()
     {
         await AddAliasesAsync(Side.Internal, "DIGEST");
         await AddAliasesAsync(Side.External, "DIGEST");
@@ -65,7 +65,7 @@ public sealed class IngestionRecoveryTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task ConcurrentOverlappingAliasInsertsCommitOneIntervalAndAudit()
+    public async Task ConcurrentAliasWritesRejectOverlap()
     {
         async Task<Alias?> AddAsync(string canonical, DateOnly start)
         {

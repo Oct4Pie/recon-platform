@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Intended for the manually dispatched Azure deployment workflow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${AZURE_RESOURCE_GROUP:?}" "${AZURE_LOCATION:?}" "${ENTRA_API_CLIENT_ID:?}" "${ENTRA_SPA_CLIENT_ID:?}"

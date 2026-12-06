@@ -12,7 +12,7 @@ namespace Recon.Tests;
 public sealed class ReportTests(SqlFixture fixture)
 {
     [Fact]
-    public async Task QuarantinePreviewsBoundLargeRowsWithoutLosingTheOriginal()
+    public async Task QuarantinePreservesTruncatedRows()
     {
         await using var db = fixture.Open();
         var receipt = new Receipt { BlobName = "internal-quarantine-preview.json", Hash = "preview" };
@@ -44,7 +44,7 @@ public sealed class ReportTests(SqlFixture fixture)
     }
 
     [Fact]
-    public async Task DailyReportUsesLatestRunWhileHistoricalPagesAndCsvStayWithOriginalRun()
+    public async Task LatestReportKeepsHistoricalExports()
     {
         var date = new DateOnly(2051, 3, 10);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -78,7 +78,6 @@ public sealed class ReportTests(SqlFixture fixture)
         await new Workflow(db).ChangeAsync(originalBreaks[0].Id,
             new(BreakAction.Assign, originalBreaks[0].Version, null, assignee), new("alex", true, false), ct);
 
-        // The late book matches one prior break. It has its own receipt and line number.
         var lateReceipt = new Receipt { BlobName = "external-report.csv", Hash = "late-report", Side = Side.External };
         db.Receipts.Add(lateReceipt);
         await db.SaveChangesAsync(ct);

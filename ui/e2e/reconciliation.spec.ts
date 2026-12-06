@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
-test('a Blob-triggered file creates an audited break which another operator can approve', async ({
-  page,
-  request,
-}) => {
+test('second operator approves a break from Blob ingestion', async ({ page, request }) => {
   const analyst = { 'X-Demo-User': 'alex' };
   const admin = { 'X-Demo-User': 'casey' };
   const suffix = String(Date.now());
@@ -146,7 +143,7 @@ test('a Blob-triggered file creates an audited break which another operator can 
   await expect(page.getByRole('button', { name: id, exact: true })).toHaveCount(0);
 });
 
-test('a stale browser edit can be retried after reopening the break', async ({ page, request }) => {
+test('reopening a break lets the operator retry a stale edit', async ({ page, request }) => {
   const analyst = { 'X-Demo-User': 'alex' };
   const admin = { 'X-Demo-User': 'casey' };
   const date = '2077-02-03';

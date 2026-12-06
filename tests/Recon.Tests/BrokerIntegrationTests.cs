@@ -14,7 +14,7 @@ public sealed class BrokerIntegrationTests(SqlFixture fixture)
 {
     [Fact]
     [Trait("Category", "Emulators")]
-    public async Task InvalidNoticesDeadLetterAndACorrectedNoticeCommits()
+    public async Task InvalidNoticesDeadLetterBeforeReplay()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var ct = timeout.Token;

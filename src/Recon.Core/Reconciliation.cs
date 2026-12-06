@@ -31,8 +31,7 @@ public sealed class Reconciliation(ReconDb db)
             throw new InputException("Select a business date.");
         rules.Validate();
 
-        // Serializable keeps both sides stable through the comparison, even on local SQL
-        // Server databases where READ_COMMITTED_SNAPSHOT is off by default.
+        // Serializable prevents new keys from appearing while we compare the books.
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         if (scheduledSlot.HasValue)
         {

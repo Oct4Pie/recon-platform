@@ -23,21 +23,21 @@ public sealed class LocalIdentity(IOptionsMonitor<AuthenticationSchemeOptions> o
 {
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        var result = Request.Headers["X-Demo-User"].ToString() switch
+        var id = Request.Headers["X-Demo-User"].ToString();
+        string[] roles = id switch
         {
-            "alex" => Principal("alex", ["Analyst", "Approver"]),
-            "blair" => Principal("blair", ["Approver"]),
-            "casey" => Principal("casey", ["Admin"]),
-            _ => AuthenticateResult.NoResult()
+            "alex" => ["Analyst", "Approver"],
+            "blair" => ["Approver"],
+            "casey" => ["Admin"],
+            _ => []
         };
-        return Task.FromResult(result);
-    }
+        if (roles.Length == 0)
+            return Task.FromResult(AuthenticateResult.NoResult());
 
-    private AuthenticateResult Principal(string id, string[] roles)
-    {
         var claims = new List<Claim> { new("oid", id), new("name", id) };
         claims.AddRange(roles.Select(role => new Claim("roles", role)));
         var identity = new ClaimsIdentity(claims, Scheme.Name, "name", "roles");
-        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name));
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name);
+        return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 }

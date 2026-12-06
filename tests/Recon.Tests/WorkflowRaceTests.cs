@@ -9,7 +9,7 @@ namespace Recon.Tests;
 public sealed class WorkflowRaceTests(SqlFixture fixture)
 {
     [Fact]
-    public async Task CommentCannotCommitAuditForStateChangedByAnotherOperator()
+    public async Task StaleCommentLeavesNoAudit()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var ct = timeout.Token;
