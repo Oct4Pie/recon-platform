@@ -35,6 +35,6 @@ Use the Docker socket settings in [Operations](OPERATIONS.md#local-dependencies)
 | xUnit against Testcontainers SQL Server | 14 passed, including EF migrations, concurrent file replay, append-only audit, effective dates, tolerance boundaries, duplicate keys, stale updates, independent approval and the benchmark |
 | Playwright using Azurite, Functions Core Tools, Service Bus emulator and SQL Server | 1 passed. The test uploaded the same file twice, inspected quarantined data, assigned, commented on, escalated and proposed an adjustment, verified the self-approval failure, approved as a second user, viewed the daily summary and downloaded CSV |
 | Demo seed through all four local file adapters | 6 accepted records per side, 1 quarantined row, 2 matched keys and 6 breaks |
-| Azure release artifacts | .NET 10 API and Function ZIPs built and idempotent EF migration SQL generated locally. Bicep lint and compilation succeeded. |
+| Azure release artifacts | .NET 10 API and Function ZIPs built and idempotent EF migration SQL generated locally. The migration script executed twice against a clean SQL Server database and left one migration record and the audit trigger. The published API served the SPA in Production and rejected a demo identity with HTTP 401. Bicep lint and compilation succeeded. |
 
 Azure deployment, live identity, native amd64 throughput, Azure SQL throughput and cloud alert delivery are **not yet measured**. See [Next steps](NEXT_STEPS.md).

@@ -24,7 +24,25 @@ mkdir -p artifacts/cloud/api/wwwroot
 rsync -a --delete ui/dist/recon-console/browser/ artifacts/cloud/api/wwwroot/
 # ZIP the directories' contents so host.json and Recon.Api.dll sit at the roots.
 python3 - <<'PY'
+from codecs import BOM_UTF8
+from pathlib import Path
 from shutil import make_archive
+
+# Normalize the script for stdin and initialize the session for filtered indexes.
+migration = Path("artifacts/cloud/migrations.sql")
+session = (
+    b"SET ANSI_NULLS ON;\n"
+    b"SET ANSI_PADDING ON;\n"
+    b"SET ANSI_WARNINGS ON;\n"
+    b"SET ARITHABORT ON;\n"
+    b"SET CONCAT_NULL_YIELDS_NULL ON;\n"
+    b"SET QUOTED_IDENTIFIER ON;\n"
+    b"SET NUMERIC_ROUNDABORT OFF;\n"
+    b"SET XACT_ABORT ON;\n"
+    b"GO\n"
+)
+migration.write_bytes(session + migration.read_bytes().removeprefix(BOM_UTF8))
+
 for name in ("api", "functions"):
     make_archive(f"artifacts/cloud/{name}", "zip", f"artifacts/cloud/{name}")
 PY

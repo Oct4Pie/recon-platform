@@ -51,6 +51,7 @@ jobs:
         run: |
           az bicep build --file infra/main.bicep --outfile .local/main.arm.json
           ./scripts/package-cloud.sh
+          ./scripts/verify-migration.sh
           docker compose config --quiet
       - name: Upload test diagnostics
         if: always()
