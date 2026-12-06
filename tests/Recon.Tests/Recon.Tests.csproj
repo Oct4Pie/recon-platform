@@ -7,4 +7,7 @@
     <PackageReference Include="Testcontainers.MsSql" Version="4.8.1" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(MicrosoftStackVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="BenchmarkSeed.sql" />
+  </ItemGroup>
 </Project>

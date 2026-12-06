@@ -21,22 +21,9 @@ public sealed class BenchmarkTests(SqlFixture fixture, ITestOutputHelper output)
     {
         await using var db = fixture.Open();
         db.Database.SetCommandTimeout(300);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT dbo.Receipts (BlobName, Hash, Side, Format, MappingVersion, Accepted, Rejected, ReceivedAt)
-            VALUES ('internal-benchmark.csv', 'BENCHMARK', 0, 0, 1, 1000000, 0, SYSDATETIMEOFFSET()),
-                   ('external-benchmark.csv', 'BENCHMARK', 1, 0, 1, 1000000, 0, SYSDATETIMEOFFSET());
-
-            INSERT dbo.Records (ReceiptId, Line, Side, Kind, BusinessDate, ExternalId,
-                Account, Security, Quantity, Price, Settlement)
-            SELECT r.Id, value, r.Side, 0, {Date},
-                CONCAT('TRADE-', RIGHT(CONCAT('0000000', value), 7)),
-                CONCAT('AC-', value % 50), CONCAT('SEC-', value % 2000),
-                100 + CASE WHEN r.Side = 1 AND value % 1000 = 0 THEN 1 ELSE 0 END,
-                25.10, DATEADD(day, 2, {Date})
-            FROM dbo.Receipts r
-            CROSS JOIN GENERATE_SERIES(1, 1000000)
-            WHERE r.Hash = 'BENCHMARK';
-            """, Ct);
+        using var seed = new StreamReader(typeof(BenchmarkTests).Assembly
+            .GetManifestResourceStream("Recon.Tests.BenchmarkSeed.sql")!);
+        await db.Database.ExecuteSqlRawAsync(await seed.ReadToEndAsync(Ct), Ct);
         var engine = new Reconciliation(db);
         Run? last = null;
         for (var attempt = 1; attempt <= 3; attempt++)
