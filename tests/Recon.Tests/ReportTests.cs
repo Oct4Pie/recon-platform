@@ -12,6 +12,38 @@ namespace Recon.Tests;
 public sealed class ReportTests(SqlFixture fixture)
 {
     [Fact]
+    public async Task QuarantinePreviewsBoundLargeRowsWithoutLosingTheOriginal()
+    {
+        await using var db = fixture.Open();
+        var receipt = new Receipt { BlobName = "internal-quarantine-preview.json", Hash = "preview" };
+        db.Receipts.Add(receipt);
+        await db.SaveChangesAsync();
+        var raw = new string('x', 4095) + "🏦" + new string(' ', 8192);
+        db.Quarantine.AddRange(
+            new QuarantineRow { ReceiptId = receipt.Id, Line = 1, Raw = raw, Reason = "Invalid row." },
+            new QuarantineRow { ReceiptId = receipt.Id, Line = 2, Raw = "short", Reason = "Invalid row." });
+        await db.SaveChangesAsync();
+
+        await using var api = fixture.Api();
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Demo-User", "alex");
+        var rows = await client.GetFromJsonAsync<JsonElement[]>($"/api/receipts/{receipt.Id}/quarantine");
+        Assert.Collection(rows!,
+            large =>
+            {
+                Assert.True(large.GetProperty("rawTruncated").GetBoolean());
+                Assert.Equal(raw[..4095], large.GetProperty("raw").GetString());
+            },
+            small =>
+            {
+                Assert.False(small.GetProperty("rawTruncated").GetBoolean());
+                Assert.Equal("short", small.GetProperty("raw").GetString());
+            });
+        Assert.Equal(raw, await db.Quarantine.AsNoTracking()
+            .Where(x => x.ReceiptId == receipt.Id && x.Line == 1).Select(x => x.Raw).SingleAsync());
+    }
+
+    [Fact]
     public async Task DailyReportUsesLatestRunWhileHistoricalPagesAndCsvStayWithOriginalRun()
     {
         var date = new DateOnly(2051, 3, 10);

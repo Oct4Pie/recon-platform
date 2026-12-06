@@ -19,9 +19,7 @@ public static class Endpoints
         api.MapGet("/receipts", (ReconDb db, long? before, CancellationToken ct) =>
             db.Receipts.AsNoTracking().Where(x => before == null || x.Id < before)
                 .OrderByDescending(x => x.Id).Take(100).ToListAsync(ct));
-        api.MapGet("/receipts/{id:long}/quarantine", (long id, long? after, ReconDb db, CancellationToken ct) =>
-            db.Quarantine.AsNoTracking().Where(x => x.ReceiptId == id && x.Id > (after ?? 0))
-                .OrderBy(x => x.Id).Take(100).ToListAsync(ct));
+        api.MapGet("/receipts/{id:long}/quarantine", QuarantineAsync);
         api.MapGet("/aliases", (ReconDb db, long? after, CancellationToken ct) =>
             db.Aliases.AsNoTracking().Where(x => x.Id > (after ?? 0)).OrderBy(x => x.Id).Take(100).ToListAsync(ct))
             .RequireAuthorization("Admin");
@@ -49,6 +47,25 @@ public static class Endpoints
                 .OrderByDescending(x => x.Id).Take(100).ToListAsync(ct));
         api.MapGet("/reports/daily", DailyReportAsync);
         api.MapGet("/runs/{id:long}/export", ExportAsync);
+    }
+
+    private static async Task<IResult> QuarantineAsync(long id, long? after, ReconDb db, CancellationToken ct)
+    {
+        const int previewLength = 4096;
+        var rows = await db.Quarantine.AsNoTracking().Where(x => x.ReceiptId == id && x.Id > (after ?? 0))
+            .OrderBy(x => x.Id).Take(100)
+            .Select(x => new { x.Id, x.ReceiptId, x.Line, x.Reason, Raw = x.Raw.Substring(0, previewLength + 1) })
+            .ToListAsync(ct);
+        return Results.Ok(rows.Select(x => new
+        {
+            x.Id,
+            x.ReceiptId,
+            x.Line,
+            x.Reason,
+            Raw = x.Raw.Length <= previewLength ? x.Raw :
+                x.Raw[..(char.IsHighSurrogate(x.Raw[previewLength - 1]) ? previewLength - 1 : previewLength)],
+            RawTruncated = x.Raw.Length > previewLength
+        }));
     }
 
     private static async Task<IResult> UploadAsync(string name, HttpRequest request,

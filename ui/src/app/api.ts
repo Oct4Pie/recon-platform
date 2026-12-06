@@ -81,6 +81,7 @@ export interface QuarantineRow {
   id: number;
   line: number;
   raw: string;
+  rawTruncated: boolean;
   reason: string;
 }
 

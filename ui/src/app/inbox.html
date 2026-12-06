@@ -94,7 +94,7 @@
           <tr>
             <th>Row</th>
             <th>Reason</th>
-            <th>Original data</th>
+            <th>Row data</th>
           </tr>
         </thead>
         <tbody>
@@ -104,6 +104,9 @@
               <td>{{ row.reason }}</td>
               <td>
                 <pre>{{ row.raw }}</pre>
+                @if (row.rawTruncated) {
+                  <small>Preview truncated. Full row retained in quarantine.</small>
+                }
               </td>
             </tr>
           } @empty {
