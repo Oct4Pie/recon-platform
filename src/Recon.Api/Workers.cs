@@ -70,7 +70,7 @@ public sealed class InboxWorker(ServiceBusClient bus, BlobServiceClient storage,
     }
 }
 
-public sealed class DailyWorker(IServiceScopeFactory scopes, IConfiguration config,
+public sealed class DailyWorker(IServiceScopeFactory scopes, IConfiguration config, TimeProvider clock,
     ILogger<DailyWorker> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -80,11 +80,11 @@ public sealed class DailyWorker(IServiceScopeFactory scopes, IConfiguration conf
             throw new InvalidOperationException("Schedule:UtcHour must be 0–23.");
         var rules = config.GetSection("Schedule:Rules").Get<MatchRules>() ?? new();
         rules.Validate();
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), clock);
         DateOnly? completed = null;
         do
         {
-            var now = DateTime.UtcNow;
+            var now = clock.GetUtcNow().UtcDateTime;
             var slot = DateOnly.FromDateTime(now);
             if (now.Hour < hour || completed == slot)
                 continue;

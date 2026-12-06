@@ -34,7 +34,10 @@ if (!string.IsNullOrEmpty(config["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
 if (!config.GetValue<bool>("Workers:DisableIngestion"))
     builder.Services.AddHostedService<InboxWorker>();
 if (!config.GetValue<bool>("Workers:DisableSchedule"))
+{
+    builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddHostedService<DailyWorker>();
+}
 
 if (demo)
 {
