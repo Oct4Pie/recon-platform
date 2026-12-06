@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/local-env.sh
+command -v func >/dev/null || scripts/install-functions.sh
 mkdir -p .local/logs
 : > .local/logs/functions.log
 ./scripts/local.sh >.local/logs/local.log 2>&1 &

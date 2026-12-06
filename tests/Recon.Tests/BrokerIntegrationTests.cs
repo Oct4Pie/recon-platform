@@ -57,23 +57,22 @@ public sealed class BrokerIntegrationTests(SqlFixture fixture)
             var malformed = new ServiceBusMessage("{") { Subject = "inbox.v1", MessageId = name + "-json" };
             var wrongSchema = Notice(goodDigest, "inbox.v2", "-schema");
             var tampered = Notice(wrongDigest, "inbox.v1", "-digest");
-            await sender.SendMessagesAsync([malformed, wrongSchema, tampered], ct);
-
-            var expected = new Dictionary<string, string?>
+            foreach (var (message, description) in new[]
             {
-                [malformed.MessageId] = null,
-                [wrongSchema.MessageId] = "schema",
-                [tampered.MessageId] = "digest"
-            };
-            while (expected.Count > 0)
+                (malformed, (string?)null),
+                (wrongSchema, "schema"),
+                (tampered, "digest")
+            })
             {
-                var rejected = await deadLetters.ReceiveMessageAsync(TimeSpan.FromSeconds(10), ct);
-                Assert.NotNull(rejected);
+                await sender.SendMessageAsync(message, ct);
+                ServiceBusReceivedMessage? rejected;
+                // Inspect broker state without acquiring or settling a second message lock.
+                while ((rejected = (await deadLetters.PeekMessagesAsync(3, fromSequenceNumber: 0,
+                           cancellationToken: ct)).SingleOrDefault(x => x.MessageId == message.MessageId)) is null)
+                    await Task.Delay(100, ct);
                 Assert.Equal("InvalidFile", rejected.DeadLetterReason);
-                Assert.True(expected.Remove(rejected.MessageId, out var description), rejected.MessageId);
                 if (description is not null)
                     Assert.Contains(description, rejected.DeadLetterErrorDescription);
-                await deadLetters.CompleteMessageAsync(rejected, ct);
             }
 
             Assert.False(await db.Receipts.AnyAsync(x => x.BlobName == name, ct));
