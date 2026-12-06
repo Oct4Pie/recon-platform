@@ -8,6 +8,15 @@
 **/test-results/
 **/local.settings.json
 .env
+.env.*
+**/.venv/
+**/venv/
+**/__pycache__/
+**/.pytest_cache/
+**/.cache/
+**/TestResults/
+data/
+models/
 artifacts/
 
 /src/Recon.Api/wwwroot/

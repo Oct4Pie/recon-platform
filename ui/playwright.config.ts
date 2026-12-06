@@ -7,7 +7,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
-    baseURL: 'http://127.0.0.1:5080',
+    baseURL: process.env['RECON_URL'],
     viewport: { width: 1440, height: 1000 },
     trace: 'retain-on-failure',
     actionTimeout: 15000,

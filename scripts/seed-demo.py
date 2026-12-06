@@ -2,11 +2,13 @@
 """Seed a repeatable demo through the real local blob trigger and worker."""
 from hashlib import sha256
 import json
+import os
 import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-BASE = "http://127.0.0.1:5080/api"
+URL = os.environ["RECON_URL"]
+BASE = URL + "/api"
 DATE = "2026-11-30"
 SETTLEMENT = "2026-12-01"
 HEADER = "kind,id,account,security,date,quantity,price,settlement\n"
@@ -84,7 +86,7 @@ def main():
         if len(receipts) == len(files):
             run = call("/runs", {"businessDate": DATE})
             print(f"Run #{run['id']} for {DATE}: {run['matched']} matched keys, {run['breaks']} breaks.")
-            print("Open http://127.0.0.1:5080 and choose TR-2402.")
+            print(f"Open {URL} and choose TR-2402.")
             return
         time.sleep(2)
     raise RuntimeError("Timed out waiting for inbox receipts. See .local/logs/functions.log and api.log.")
