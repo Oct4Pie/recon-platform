@@ -126,6 +126,23 @@ test('a Blob-triggered file creates an audited break which another operator can 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export CSV' }).click();
   expect((await download).suggestedFilename()).toMatch(/^run-\d+\.csv$/);
+
+  const emptyRun = await request.post('/api/runs', {
+    headers: analyst,
+    data: { businessDate: '2100-01-01' },
+  });
+  expect(emptyRun.ok()).toBeTruthy();
+  const { id: emptyRunId } = (await emptyRun.json()) as { id: number };
+  await page.getByRole('button', { name: 'Refresh runs' }).click();
+  const history = page.getByLabel('Run history');
+  await expect(history.locator('option').filter({ hasText: '2100-01-01' })).toHaveCount(1);
+  await page.route(`**/api/runs/${emptyRunId}/breaks?*`, (route) =>
+    route.fulfill({ status: 503, json: { detail: 'Break list unavailable.' } }),
+  );
+  await history.selectOption(String(emptyRunId));
+  await expect(page.getByRole('alert')).toContainText('Break list unavailable.');
+  await expect(page.getByText(`Business date 2100-01-01 · Run #${emptyRunId}`)).toBeVisible();
+  await expect(page.getByRole('button', { name: id, exact: true })).toHaveCount(0);
 });
 
 test('a stale browser edit can be retried after reopening the break', async ({ page, request }) => {

@@ -133,6 +133,8 @@ export class Workbench {
 
   private async selectRun(run: Run) {
     this.run.set(run);
+    this.breaks.set([]);
+    this.moreBreaks.set(false);
     this.chosen.set(null);
     this.report.set(null);
     this.action = '';
