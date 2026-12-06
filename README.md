@@ -1,42 +1,35 @@
 # Recon Desk
 
-Recon Desk compares an internal book with a custodian or broker statement. It ingests CSV, fixed-width, JSON and simplified FIX files, normalizes them against effective-dated reference data, quarantines bad rows, and gives operations staff a queue to investigate differences. Adjustments require a second operator and every workflow action is recorded in SQL.
+Recon Desk helps investment operations teams compare internal trades and positions with custodian or broker statements. It quarantines invalid rows, identifies breaks, and records how operators resolve them, with a second person required to approve adjustments.
 
-## Run locally
+![Recon Desk shows trade TR-2402 with 250 units internally, 225 at the custodian, and a pending adjustment.](docs/media/reconciliation.png)
 
-With Docker, Node 22 and the .NET 9 SDK available, start SQL Server, Azurite, the Service Bus emulator, the Functions host and the console from the repository root.
+[See the file inbox and quarantine view](docs/media/quarantine.png).
+
+## Run it
+
+With Docker Compose, Node 22, Python 3 and the .NET 9 SDK installed, run:
 
 ```bash
 ./scripts/local.sh
 ```
 
-Open [Recon Desk](http://127.0.0.1:5080). The launcher installs project dependencies and a pinned Functions Core Tools build if needed. On Apple Silicon, turn on Rosetta for amd64 containers. The [local operations guide](docs/OPERATIONS.md) has the .NET installer and a separate Colima profile command.
+Open the printed URL, then select **TR-2402** to work a seeded quantity break. Propose an adjustment as Alex, switch to Blair, and approve it to see both operators in the audit trail. Ctrl-C shuts down the demo and removes its disposable data. On Apple Silicon, use a Rosetta-enabled Docker engine. [Setup and troubleshooting](docs/OPERATIONS.md#local-dependencies)
 
-In a second terminal, seed the synthetic books through the real inbox.
-
-```bash
-./scripts/seed-demo.py
-```
-
-1. In **Reconciliation**, refresh the runs and open trade **TR-2402**. The internal quantity is 250 and the custodian reports 225.
-2. As Alex, assign the break, leave a comment, or choose **Propose adjustment**. Try approving it as Alex. The API rejects self-approval even though Alex has both roles.
-3. Switch to Blair and approve the proposal. The break resolves and the audit trail identifies both operators.
-4. Open **Daily summary**, download **Export CSV**, or visit **File inbox** to see the rejected row with the unknown security.
-
-![The reconciliation console showing a quantity break and its pending adjustment](docs/images/reconciliation.png)
-
-[See the file inbox and quarantine view](docs/images/quarantine.png).
-
-Stop the API and Functions with Ctrl-C. Stop the containers with `docker compose down` from the same Docker context.
-
-## Verify
+## Test it
 
 ```bash
 ./scripts/test.sh
 ```
 
-With Docker Compose, .NET 9, and Node 22 available, this command installs the project dependencies and Chromium, runs the xUnit and Playwright suites, and tears down the disposable test services. It also runs the Angular formatting and type checks. CI uses the same command. See the [test guide](docs/REVIEW_GUIDE.md#tests) for the Docker requirements, test coverage by behavior, and remaining gaps.
+CI uses this same command. It runs xUnit against real SQL Server and Playwright against Angular, ASP.NET Core, the Blob-triggered Function, Azurite and the Service Bus emulator. [Review guide](docs/REVIEW_GUIDE.md)
 
-Start the architecture review at [Design](docs/DESIGN.md), then use the [review guide](docs/REVIEW_GUIDE.md). [Results](docs/RESULTS.md) holds the measured workload and plan. [Operations](docs/OPERATIONS.md) covers troubleshooting and the Azure cost estimate. [Next steps](docs/NEXT_STEPS.md) gives the commands for the Azure work left unverified.
+## Architecture and results
 
-This project was built with AI coding agents. It was verified with executed xUnit and Playwright suites, the actual SQL Server query plan, and offline checks of the Azure build artifacts. Azure deployment requires a later, explicitly authorized run of the manual workflow.
+The Function sends a blob pointer and SHA-256 digest through Service Bus. A background worker commits the receipt, trades, positions and quarantine rows together. A set-based SQL comparison finds the breaks, and the Angular console handles workflow and reporting. [Design](docs/DESIGN.md)
+
+On an 18-core Apple Silicon Mac, the SQL Server benchmark compared **1 million trades per side** and returned **999,000 matches and 1,000 quantity breaks**. [Timings, indexes and actual query plan](docs/RESULTS.md)
+
+## How this was built
+
+I built this project with AI coding agents and verified it with a code review, automated tests, fresh-clone runs, dependency audits and SQL Server measurements. The Azure release artifacts were built and checked locally. [Azure deployment and live verification](docs/NEXT_STEPS.md)

@@ -7,13 +7,14 @@ Azure deployment, real Entra sign-in, Azure SQL throughput, and Azure Monitor al
 ```bash
 ./scripts/install-dotnet.sh 10.0
 export PATH="$HOME/.dotnet:$PATH"
+mkdir -p .local
 az bicep build --file infra/main.bicep --outfile .local/main.arm.json
 ./scripts/package-cloud.sh
 unzip -l artifacts/cloud/api.zip
 unzip -l artifacts/cloud/functions.zip
 ```
 
-The checked-in .NET 9 development target stays available. The release package targets .NET 10 because Azure Functions .NET 9 is out of support. [Azure Functions notice](https://azure.microsoft.com/en-us/updates?id=572838)
+The checked-in .NET 9 development target stays available. The release package targets .NET 10 because Azure Functions .NET 9 is out of support. [Azure Functions notice](https://learn.microsoft.com/en-us/azure/azure-functions/functions-versions)
 
 ## Deploy from GitHub Actions after approval
 
@@ -81,7 +82,20 @@ az storage blob upload --account-name "$storage" --container-name inbox --name a
   --file .local/alert-test.txt --auth-mode login
 ```
 
-Wait for the Function log and the configured alert email. For the Service Bus alert, use an authorized sender to place an invalid file notice on the demo `ingestion` queue. Confirm the broker and workbook metrics on the target subscription. Replace the sample public network setup with private connectivity and establish access and retention rules before importing sensitive records.
+Wait for the Function log and the configured alert email. To verify the broker alert, run this as an authorized Service Bus Data Sender in the same dedicated demo. The worker dead-letters the synthetic notice because it has no supported subject. [Microsoft Service Bus REST send](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-rest-send-entra-token-how-to)
+
+```bash
+bus=$(az deployment group show -g "$AZURE_RESOURCE_GROUP" -n recon \
+  --query properties.outputs.busName.value -o tsv)
+az rest --method POST --resource https://servicebus.azure.net \
+  --url "https://$bus.servicebus.windows.net/ingestion/messages" \
+  --headers Content-Type=text/plain --body 'synthetic alert check'
+bus_id=$(az servicebus namespace show -g "$AZURE_RESOURCE_GROUP" -n "$bus" --query id -o tsv)
+az monitor metrics list --resource "$bus_id" --metric DeadletteredMessages \
+  --filter "EntityName eq 'ingestion'" --aggregation Maximum --interval PT1M
+```
+
+Confirm the configured alert email and workbook in the target subscription. The baseline uses public service endpoints. Use private connectivity and set access and retention rules before importing sensitive records.
 
 ## Repeat the workload on native Linux
 

@@ -2,33 +2,29 @@
 
 ## Local dependencies
 
-Use Docker with amd64 support, Node.js 22, npm, Python 3, curl, unzip, rsync and the .NET 9 SDK. The one-command launcher installs the npm dependencies and downloads Functions Core Tools if it can't find `func`. Install .NET in your user directory with:
+Use Docker Compose v2, Node.js 22 with npm, Python 3, curl, unzip, rsync, shasum and the .NET 9 SDK. The launchers install npm dependencies and download Functions Core Tools if they can't find `func`. Install .NET in your user directory with:
 
 ```bash
 ./scripts/install-dotnet.sh
-export PATH="$HOME/.dotnet:$PATH"
 ```
 
-For Apple Silicon, an isolated Colima instance with Rosetta can run the SQL Server and Service Bus x64 images. SQL Server in emulation is suitable for this demo and Microsoft supports native x64 Linux for production. [SQL Server containers](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker) · [Microsoft's Rosetta walkthrough](https://devblogs.microsoft.com/azure-sql/development-with-sql-in-containers-on-macos/)
+The launchers find the user-local .NET installation. To use `dotnet` directly, add `$HOME/.dotnet` to your shell's PATH.
+
+On Apple Silicon, run with a Rosetta-enabled engine. The Docker images for SQL Server and the Service Bus emulator use amd64. If you use Colima, create the dedicated profile once and stop it before letting the launcher manage its lifecycle. [SQL Server containers](https://learn.microsoft.com/en-us/sql/linux/install-upgrade/quickstart-install-docker) · [Microsoft's Rosetta walkthrough](https://devblogs.microsoft.com/azure-sql/development-with-sql-in-containers-on-macos/)
 
 ```bash
-colima start recon-platform --vm-type vz --vz-rosetta --cpu 8 --memory 24 --disk 35 --activate=false --mount "$PWD:w"
-export DOCKER_CONTEXT=colima-recon-platform
+colima start recon-platform --vm-type vz --vz-rosetta --cpu 8 --memory 24 --disk 35 --activate=false
+colima stop recon-platform
 ./scripts/local.sh
 ```
 
-For Testcontainers with this profile, point it at the same engine. The empty Docker config lets tests pull public images without consulting personal registry credentials.
+On Apple Silicon the launchers use the existing `recon-platform` profile when available and stop it if they started it. You can select another local engine with `DOCKER_CONTEXT` or `DOCKER_HOST`. The launchers use an empty Docker registry configuration for the public images, a separate Compose project for each run, and dynamically assigned loopback ports. The broker configuration is copied through the Docker engine, so Colima does not need a mount for the checkout.
+
+The demo uploads four synthetic files after the services start and prints the URL you can open. The first run downloads dependencies and can take several minutes. Ctrl-C stops the API, Functions and containers and removes that run's volumes. Test results and service logs are under `.local/logs/`. To inspect the active project, use the `recon-demo-…` or `recon-test-…` name from the launcher output and, for Colima, its Docker context:
 
 ```bash
-mkdir -p .local/docker
-printf '{}\n' > .local/docker/config.json
-DOCKER_CONFIG="$PWD/.local/docker" \
-  DOCKER_HOST="unix://$HOME/.colima/recon-platform/docker.sock" \
-  TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock \
-  dotnet test --logger 'console;verbosity=normal'
+docker --context colima-recon-platform compose -p <project-name> logs --tail=80 bus
 ```
-
-The emulator defaults in `scripts/local-env.sh` are public local-only values. Compose publishes SQL Server, Azurite and Service Bus on loopback. Files and SQL rows persist across restarts. `docker compose down` stops the containers and preserves volumes. Add `--volumes` only to deliberately delete the demo data. Stop the isolated profile with `colima stop recon-platform`.
 
 ## File contracts
 
@@ -41,11 +37,11 @@ All input uses UTF-8 and a maximum of 8 MiB. Direct blobs use flat names startin
 | `.json` | Array of objects with the same lowercase property names. Amounts may be JSON numbers or decimal strings. |
 | `.fix` | One fill execution report per line, using pipe or SOH as the separator, with `35=8`, `150=F`, `17` execution ID, `1` account, `48` security, `75` business date, `32` last quantity, `31` last price, and `64` settlement date. |
 
-Trade IDs are required for trades. A position's ID is ignored. Business and settlement dates accept `YYYY-MM-DD` or `YYYYMMDD`. Quantity and price allow signed decimal values with up to six fractional digits. Bad logical records record their original line or JSON array index, counted from one. A file-level parse error uses row zero.
+Trade IDs are required for trades. A position's ID is ignored. Business and settlement dates accept `YYYY-MM-DD` or `YYYYMMDD`. Quantity and price allow signed decimal values with up to six fractional digits. Bad logical records record their original line or JSON array index, counted from one. A file-level parse error uses row zero. SQL keeps the full row, and the console marks previews that exceed 4,096 characters.
 
 ## Inspect trouble
 
-- For a missing receipt, check `.local/logs/functions.log` first. A successful trigger logs that it queued a blob. Then inspect `.local/logs/api.log` for delivery, SQL errors or quarantine. Also check `docker compose ps` and `docker compose logs --tail=80 bus`.
+- For a missing receipt, check `.local/logs/functions.log` first. A successful trigger logs that it queued a blob. Then inspect `.local/logs/api.log` for delivery, SQL errors or quarantine. Use the Compose project name shown during startup to inspect the broker logs.
 - An invalid envelope fails in the Function and eventually goes to its storage poison queue. A mismatched digest or malformed notice goes to the Service Bus dead-letter subqueue. Review the reason before sending a corrected notice or new file. The worker's lock renewals protect ongoing work, and exhausted retries are surfaced by the DLQ alert.
 - A receipt with rejected rows is a committed import. Use **File inbox** to inspect the rejected rows. Fix the feed or reference data and submit only corrected records as a new file to avoid adding duplicates from previously accepted rows.
 - In Azure, open the **Reconciliation operations** workbook under Application Insights. The ingestion error alert looks at traces. The Service Bus alert watches the `ingestion` queue's dead-letter metric. Verify both alerts in the target subscription before relying on the email path.
