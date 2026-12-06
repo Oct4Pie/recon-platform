@@ -1,0 +1,18 @@
+{
+  "UserConfig": {
+    "Namespaces": [{
+      "Name": "sbemulatorns",
+      "Queues": [{
+        "Name": "ingestion",
+        "Properties": {
+          "LockDuration": "PT1M",
+          "MaxDeliveryCount": 5,
+          "DefaultMessageTimeToLive": "PT1H",
+          "DeadLetteringOnMessageExpiration": true
+        }
+      }],
+      "Topics": []
+    }],
+    "Logging": {"Type": "Console"}
+  }
+}

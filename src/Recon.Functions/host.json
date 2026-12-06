@@ -1,0 +1,9 @@
+{
+  "version": "2.0",
+  "extensions": {
+    "blobs": { "maxDegreeOfParallelism": 2, "poisonBlobThreshold": 5 }
+  },
+  "logging": {
+    "applicationInsights": { "samplingSettings": { "isEnabled": true, "excludedTypes": "Exception" } }
+  }
+}

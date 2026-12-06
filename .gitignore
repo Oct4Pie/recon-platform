@@ -9,3 +9,5 @@
 **/local.settings.json
 .env
 artifacts/
+
+/src/Recon.Api/wwwroot/
