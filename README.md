@@ -28,7 +28,7 @@ CI uses this same command. It runs xUnit against real SQL Server and Playwright 
 
 The Function sends a blob pointer and SHA-256 digest through Service Bus. A background worker commits the receipt, trades, positions and quarantine rows together. A set-based SQL comparison finds the breaks, and the Angular console handles workflow and reporting. [Design](docs/DESIGN.md)
 
-On an 18-core Apple Silicon Mac, the SQL Server benchmark compared **1 million trades per side** and returned **999,000 matches and 1,000 quantity breaks**. [Timings, indexes and actual query plan](docs/RESULTS.md)
+On an 18-core Apple Silicon Mac, the SQL Server benchmark compared **1 million trades per side** in a 4.68 s median and returned **999,000 matches and 1,000 quantity breaks**. [Timings, indexes and actual query plan](docs/RESULTS.md)
 
 ## How this was built
 
