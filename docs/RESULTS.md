@@ -2,7 +2,19 @@
 
 Measured December 5, 2026, on a Mac17,7 with 18 CPU cores and 128 GiB RAM. SQL Server ran in an amd64 Docker container via Rosetta on Colima with 8 vCPUs and 24 GiB configured memory. SQL Server Developer 2022 reported build 16.0.4315.2. The host used .NET SDK 9.0.321 and runtime 9.0.23.
 
-## Reconciliation benchmark
+## Test suite
+
+I reran the original suite and the expanded suite on the Mac and Colima profile above. The final command was `./scripts/test.sh` from a clean checkout. Node 22.18.0 ran the Angular and Playwright checks.
+
+| Suite | Before | After |
+|---|---:|---:|
+| xUnit, including Docker integrations and the benchmark | 14 passed | 43 passed |
+| Playwright against the console and local Azure emulators | 1 passed | 2 passed |
+| **Total** | **15 passed** | **45 passed** |
+
+The expanded suite confirmed the million-row-per-side workload still yields 999,000 matches and 1,000 breaks. The timings below are from the first pass. See the [test guide](REVIEW_GUIDE.md#tests) for the behavior covered by each suite and the remaining gaps.
+
+## First-pass reconciliation benchmark
 
 The fixture inserted 1,000,000 normalized trades per side for one business date. Every composite key was present on both sides. The external feed differed by one unit on every 1,000th trade. With default keys and zero tolerances, each comparison produced 999,000 matches and 1,000 quantity breaks.
 
@@ -28,12 +40,10 @@ RECON_BENCHMARK_PLAN="$PWD/artifacts/plans" \
 
 Use the Docker socket settings in [Operations](OPERATIONS.md#local-dependencies) if running through Colima.
 
-## Executed checks
+## Other first-pass checks
 
 | Check | Observed result |
 |---|---|
-| xUnit against Testcontainers SQL Server | 14 passed, including EF migrations, concurrent file replay, append-only audit, effective dates, tolerance boundaries, duplicate keys, stale updates, independent approval and the benchmark |
-| Playwright using Azurite, Functions Core Tools, Service Bus emulator and SQL Server | 1 passed. The test uploaded the same file twice, inspected quarantined data, assigned, commented on, escalated and proposed an adjustment, verified the self-approval failure, approved as a second user, viewed the daily summary and downloaded CSV |
 | Demo seed through all four local file adapters | 6 accepted records per side, 1 quarantined row, 2 matched keys and 6 breaks |
 | Azure release artifacts | .NET 10 API and Function ZIPs built and idempotent EF migration SQL generated locally. The migration script executed twice against a clean SQL Server database and left one migration record and the audit trigger. The published API served the SPA in Production and rejected a demo identity with HTTP 401. Bicep lint and compilation succeeded. |
 

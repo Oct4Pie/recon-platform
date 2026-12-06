@@ -32,15 +32,10 @@ Stop the API and Functions with Ctrl-C. Stop the containers with `docker compose
 ## Verify
 
 ```bash
-dotnet test --logger 'console;verbosity=normal'
-npm --prefix ui ci
-npm --prefix ui run lint
-npm --prefix ui run typecheck
-(cd ui && PLAYWRIGHT_BROWSERS_PATH=../.local/playwright npx playwright install chromium)
-./scripts/test-browser.sh
+./scripts/test.sh
 ```
 
-The xUnit suite starts a fresh SQL Server container, applies the EF migrations, and runs the million-row-per-side workload. The Playwright test drives the Angular console and the local Azure emulators. Both are in the [GitHub Actions workflow](.github/workflows/ci.yml).
+With Docker Compose, .NET 9, and Node 22 available, this command installs the project dependencies and Chromium, runs the xUnit and Playwright suites, and tears down the disposable test services. It also runs the Angular formatting and type checks. CI uses the same command. See the [test guide](docs/REVIEW_GUIDE.md#tests) for the Docker requirements, test coverage by behavior, and remaining gaps.
 
 Start the architecture review at [Design](docs/DESIGN.md), then use the [review guide](docs/REVIEW_GUIDE.md). [Results](docs/RESULTS.md) holds the measured workload and plan. [Operations](docs/OPERATIONS.md) covers troubleshooting and the Azure cost estimate. [Next steps](docs/NEXT_STEPS.md) gives the commands for the Azure work left unverified.
 
