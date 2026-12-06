@@ -80,7 +80,18 @@ public sealed class ReportTests(SqlFixture fixture)
         var flags = Assert.Single(summary.GetProperty("differences").EnumerateArray());
         Assert.Equal(("MissingExternal", 100), (flags.GetProperty("flags").GetString(), flags.GetProperty("count").GetInt32()));
 
-        using var export = await client.GetAsync($"/api/runs/{original.Id}/export", ct);
+        var originalCulture = CultureInfo.CurrentCulture;
+        HttpResponseMessage export;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-SA");
+            export = await client.GetAsync($"/api/runs/{original.Id}/export", ct);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+        using var response = export;
         export.EnsureSuccessStatusCode();
         Assert.Equal("text/csv", export.Content.Headers.ContentType?.MediaType);
         using var csv = new CsvReader(new StringReader(await export.Content.ReadAsStringAsync(ct)), CultureInfo.InvariantCulture);
@@ -92,6 +103,7 @@ public sealed class ReportTests(SqlFixture fixture)
             Assert.Equal(expected.Id, csv.GetField<long>("Id"));
             Assert.Equal(9999999999999.999999m, csv.GetField<decimal>("InternalQuantity"));
             Assert.Empty(csv.GetField("ExternalQuantity")!);
+            Assert.Equal("2051-03-10", csv.GetField("InternalSettlement"));
             Assert.Equal(expected == originalBreaks[0] ? "'" + assignee : "", csv.GetField("Assignee"));
         }
         Assert.False(csv.Read());

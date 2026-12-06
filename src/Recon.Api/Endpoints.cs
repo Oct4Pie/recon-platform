@@ -96,7 +96,7 @@ public static class Endpoints
                     Cell(item.Security), Cell(item.Flags.ToString()), item.Status, Cell(item.Assignee),
                     item.InternalCount, item.ExternalCount, Number(item.InternalQuantity), Number(item.ExternalQuantity),
                     Number(item.InternalPrice), Number(item.ExternalPrice),
-                    item.InternalSettlement?.ToString("yyyy-MM-dd"), item.ExternalSettlement?.ToString("yyyy-MM-dd"));
+                    item.InternalSettlement?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), item.ExternalSettlement?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
                 await writer.WriteLineAsync(line.AsMemory(), ct);
             }
         }, "text/csv; charset=utf-8", $"run-{id}.csv");
