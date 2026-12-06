@@ -10,20 +10,20 @@ Measured December 5, 2026, on a Mac17,7 with 18 CPU cores and 128 GiB RAM. The a
 | Playwright, against Angular and the Azure emulators | 2 passed | 2 passed |
 | **Total** | **45 passed** | **48 passed** |
 
-The third-pass commands ran from a temporary Git clone with no manually set launch variables. The demo downloaded Functions Core Tools, seeded all four feed formats, and produced the [README screenshots](../README.md). The test runner downloaded Chromium and ran the .NET and browser suites. See the [review guide](REVIEW_GUIDE.md#tests) for what they cover.
+Both third-pass verification runs used temporary Git clones with no manually set launch variables. The demo downloaded Functions Core Tools, seeded all four feed formats, and produced the [README screenshots](../README.md). The test runner downloaded Chromium and ran the .NET and browser suites. See the [review guide](REVIEW_GUIDE.md#tests) for what they cover.
 
 ## Reconciliation benchmark
 
 The fixture inserts 1,000,000 normalized trades per side for one business date. All keys exist on both sides. The external feed differs by one unit on every 1,000th trade. With default keys and zero tolerances, each run returned 999,000 matches and 1,000 quantity breaks.
 
-| Comparison | Wall time |
-|---|---:|
-| First after seeding | 5,851.0 ms |
-| Repeat 1 | 3,476.7 ms |
-| Repeat 2 | 4,683.7 ms |
-| **Median of three** | **4,683.7 ms** |
+| Comparison | First clone | Final clone |
+|---|---:|---:|
+| First after seeding | 5,851.0 ms | 3,766.1 ms |
+| Repeat 1 | 3,476.7 ms | 2,804.7 ms |
+| Repeat 2 | 4,683.7 ms | 2,221.2 ms |
+| **Median of three** | **4,683.7 ms** | **2,804.7 ms** |
 
-Timing starts at `Reconciliation.RunAsync` and includes the SQL transaction, break writes and run audit. It excludes container startup, fixture inserts and plan capture. The inserts can warm SQL Server's buffers. Other workloads were active on the Colima profile during the fresh-clone run. This fixture has sparse breaks and no duplicate keys.
+Timing starts at `Reconciliation.RunAsync` and includes the SQL transaction, break writes and run audit. It excludes container startup, fixture inserts and plan capture. The inserts can warm SQL Server's buffers. Other work shared the machine during verification. This fixture has sparse breaks and no duplicate keys.
 
 ### Actual SQL plan
 
