@@ -34,4 +34,4 @@ I built this with AI coding agents and checked the ingestion, comparison and app
 
 ## License
 
-This repository has no license file.
+[MIT](LICENSE).
