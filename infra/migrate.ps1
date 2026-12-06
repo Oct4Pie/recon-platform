@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module SqlServer
 $token = az account get-access-token --resource 'https://database.windows.net/' --query accessToken --output tsv
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($token)) { throw 'Unable to obtain an Azure SQL access token' }
-$args = @{
+$sqlOptions = @{
     ServerInstance = $Server
     Database = $Database
     AccessToken = $token
@@ -20,14 +20,14 @@ $args = @{
 # Firewall rules can take time to become effective. Retry connectivity before running DDL.
 for ($attempt = 1; $attempt -le 12; $attempt++) {
     try {
-        Invoke-Sqlcmd @args -Query 'SELECT 1;' | Out-Null
+        Invoke-Sqlcmd @sqlOptions -Query 'SELECT 1;' | Out-Null
         break
     } catch {
         if ($attempt -eq 12) { throw }
         Start-Sleep -Seconds 5
     }
 }
-Invoke-Sqlcmd @args -InputFile $Migration
+Invoke-Sqlcmd @sqlOptions -InputFile $Migration
 # Azure SQL encodes the managed identity application/client GUID as a binary SID.
 $sid = '0x' + [Convert]::ToHexString($ApiClientId.ToByteArray())
 $query = @"
@@ -49,4 +49,4 @@ GRANT SELECT, INSERT ON dbo.Audit TO recon_runtime;
 GRANT UPDATE (Accepted, Rejected) ON dbo.Receipts TO recon_runtime;
 DENY UPDATE, DELETE ON dbo.Audit TO recon_runtime;
 "@
-Invoke-Sqlcmd @args -Query $query
+Invoke-Sqlcmd @sqlOptions -Query $query
