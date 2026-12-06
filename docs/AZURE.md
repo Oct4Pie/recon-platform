@@ -1,8 +1,8 @@
-# Work left to verify
+# Azure demo
 
-Azure deployment, real Entra sign-in, Azure SQL throughput, and Azure Monitor alert delivery are **not yet measured**. The repository's deployment workflow is manual. The steps below require explicit authorization for the target Azure subscription and the creation of billable resources.
+## Package locally
 
-## Package and inspect without Azure
+Release packages target .NET 10. Local development uses .NET 9. [Functions runtime support](https://learn.microsoft.com/en-us/azure/azure-functions/functions-versions)
 
 ```bash
 ./scripts/install-dotnet.sh 10.0
@@ -14,11 +14,9 @@ unzip -l artifacts/cloud/api.zip
 unzip -l artifacts/cloud/functions.zip
 ```
 
-The checked-in .NET 9 development target stays available. The release package targets .NET 10 because Azure Functions .NET 9 is out of support. [Azure Functions notice](https://learn.microsoft.com/en-us/azure/azure-functions/functions-versions)
+## Deploy
 
-## Deploy from GitHub Actions after approval
-
-Use a dedicated demo resource group in a subscription approved to incur cost. In the authorized repository, configure environment `azure-demo` with required reviewers. Choose a tenant admin or group for Azure SQL that grants the workflow principal migration rights. Then register the API and SPA in that tenant. A placeholder redirect lets you create the registrations before App Service returns its hostname.
+Use a dedicated resource group in a subscription approved for demo costs. Add required reviewers to the GitHub environment `azure-demo`. Pick a SQL administrator or group that gives the workflow principal migration access.
 
 ```bash
 az login --tenant "$AZURE_TENANT_ID"
@@ -26,7 +24,7 @@ az account set --subscription "$AZURE_SUBSCRIPTION_ID"
 RECON_REDIRECT_URI=https://localhost ./scripts/register-entra.sh
 ```
 
-Use the printed IDs as `ENTRA_API_CLIENT_ID` and `ENTRA_SPA_CLIENT_ID`. Grant consent for the SPA and assign app roles in the API enterprise application. For each user, set the object ID and choose the matching role ID from `infra/entra-api.json`.
+Set `ENTRA_API_CLIENT_ID` and `ENTRA_SPA_CLIENT_ID` from the script output. Grant SPA consent and assign each operator a role ID from [entra-api.json](../infra/entra-api.json).
 
 ```bash
 az ad app permission admin-consent --id "$ENTRA_SPA_CLIENT_ID"
@@ -37,7 +35,7 @@ az rest --method POST --url "https://graph.microsoft.com/v1.0/servicePrincipals/
   --body @.local/entra/role.json --output none
 ```
 
-Use an Entra deployment application with a federated credential matching environment `azure-demo`. The workflow principal needs Contributor and Role Based Access Control Administrator on the deployment resource group and the Azure SQL administrator access described above. An authorized subscription administrator can prepare the resource group and federation:
+Give the deployment principal resource-group access and federate it with the GitHub environment.
 
 ```bash
 az group create -n "$AZURE_RESOURCE_GROUP" -l "$AZURE_LOCATION" --tags workload=recon-platform
@@ -54,7 +52,7 @@ jq -n --arg repo "$GITHUB_REPOSITORY" \
 az ad app federated-credential create --id "$AZURE_CLIENT_ID" --parameters .local/entra/federation.json
 ```
 
-Set these GitHub environment variables using the tenant and resource group you approved:
+Set the GitHub environment variables.
 
 - `AZURE_SUBSCRIPTION_ID`, `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_LOCATION`
 - `ENTRA_API_CLIENT_ID`, `ENTRA_SPA_CLIENT_ID`, `SQL_ADMIN_OBJECT_ID`, `SQL_ADMIN_NAME`, `OPS_ALERT_EMAIL`
@@ -62,7 +60,12 @@ Set these GitHub environment variables using the tenant and resource group you a
 ```bash
 gh workflow run azure.yml --ref main
 gh run list --workflow azure.yml --limit 1
-gh run watch <run-id> --exit-status
+```
+
+Set `RUN_ID` to the ID of your dispatch. Watch the run, then set the SPA redirect to the deployed URL.
+
+```bash
+gh run watch "$RUN_ID" --exit-status
 RECON_URL=$(az deployment group show -g "$AZURE_RESOURCE_GROUP" -n recon \
   --query properties.outputs.apiUrl.value -o tsv)
 spa_object=$(az ad app show --id "$ENTRA_SPA_CLIENT_ID" --query id -o tsv)
@@ -72,7 +75,11 @@ az rest --method PATCH --url "https://graph.microsoft.com/v1.0/applications/$spa
 curl -fsS "$RECON_URL/health"
 ```
 
-Sign in to the deployment as an Admin, an Analyst and an Approver. Add two source aliases, upload two synthetic books, and approve an adjustment with the second user. To verify failure alerts, an authorized Blob Data Contributor can upload a malformed envelope directly to the demo storage account:
+## Check the deployment
+
+Sign in as Admin, Analyst and Approver. Add source aliases, upload two synthetic books and have a second user approve an adjustment. The baseline uses public endpoints. Set up private connectivity and access and retention rules before importing sensitive data.
+
+As a Blob Data Contributor, upload an invalid envelope. Check the Function log and ingestion alert email.
 
 ```bash
 storage=$(az deployment group show -g "$AZURE_RESOURCE_GROUP" -n recon \
@@ -82,7 +89,7 @@ az storage blob upload --account-name "$storage" --container-name inbox --name a
   --file .local/alert-test.txt --auth-mode login
 ```
 
-Wait for the Function log and the configured alert email. To verify the broker alert, run this as an authorized Service Bus Data Sender in the same dedicated demo. The worker dead-letters the synthetic notice because it has no supported subject. [Microsoft Service Bus REST send](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-rest-send-entra-token-how-to)
+As a Service Bus Data Sender, send a notice without a subject. Check the dead-letter metric, alert email and Reconciliation operations workbook.
 
 ```bash
 bus=$(az deployment group show -g "$AZURE_RESOURCE_GROUP" -n recon \
@@ -95,18 +102,16 @@ az monitor metrics list --resource "$bus_id" --metric DeadletteredMessages \
   --filter "EntityName eq 'ingestion'" --aggregation Maximum --interval PT1M
 ```
 
-Confirm the configured alert email and workbook in the target subscription. The baseline uses public service endpoints. Use private connectivity and set access and retention rules before importing sensitive records.
+## Repeat the benchmark
 
-## Repeat the workload on native Linux
-
-Native amd64 and Azure SQL performance have not yet been measured. On a native amd64 Docker host, run:
+On a native amd64 Docker host, capture the SQL Server plan with the benchmark test.
 
 ```bash
 RECON_BENCHMARK_PLAN="$PWD/artifacts/plans" dotnet test --filter Category=Benchmark \
   --logger 'console;verbosity=detailed'
 ```
 
-For Azure SQL, use a separate authorized deployment whose database can be discarded. The migration must already be applied. Run the seed as the Azure SQL administrator from an allowed client IP:
+For Azure SQL, use a disposable, migrated database. Run the seed as the SQL administrator from an allowed client IP.
 
 ```bash
 export RECON_SQL_SERVER=$(az deployment group show -g "$AZURE_RESOURCE_GROUP" -n recon \
@@ -120,7 +125,7 @@ pwsh -NoProfile -Command '
 '
 ```
 
-In the deployed console, run comparison for **2025-12-31** with default keys and zero tolerances. Compare the results to the counts in [Results](RESULTS.md). Query the request duration after telemetry arrives:
+In the console, compare 2025-12-31 with default keys and zero tolerances. Check the counts against [Results](RESULTS.md) and read the request duration once telemetry arrives.
 
 ```bash
 insights=$(az deployment group show -g "$AZURE_RESOURCE_GROUP" -n recon \
@@ -129,18 +134,14 @@ az monitor app-insights query --app "$insights" --resource-group "$AZURE_RESOURC
   --analytics-query 'requests | where url endswith "/api/runs" and name startswith "POST" | project timestamp, duration, success | order by timestamp desc'
 ```
 
-The local benchmark and the S0 cost estimate don't predict the time on that tier.
-
 ## Tear down a deployed demo
 
-Export any data you want to retain. This command deletes the tagged Azure resource group.
+Export any data you need first. The script deletes the tagged resource group. Remove demo-only Entra registrations and federation separately.
 
 ```bash
 ./scripts/teardown-azure.sh --delete "$AZURE_RESOURCE_GROUP"
 az group exists --name "$AZURE_RESOURCE_GROUP"
 ```
-
-If the API and SPA registrations were created only for this demo, remove them as a separate Entra admin action. Remove the deployment application's federation if it was scoped only to this environment.
 
 ```bash
 az ad app delete --id "$ENTRA_SPA_CLIENT_ID"

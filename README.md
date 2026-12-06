@@ -1,35 +1,37 @@
 # Recon Desk
 
-Recon Desk helps investment operations teams compare internal trades and positions with custodian or broker statements. It quarantines invalid rows, identifies breaks, and records how operators resolve them, with a second person required to approve adjustments.
+Recon Desk compares an investment firm's trades and positions with its broker or custodian statements. It puts differences in a work queue and requires a second operator to approve an adjustment.
 
-![Recon Desk shows trade TR-2402 with 250 units internally, 225 at the custodian, and a pending adjustment.](docs/media/reconciliation.png)
+A spreadsheet join can spot a quantity difference. The harder part is telling a missing trade from a bad input row and keeping a record of who decided what. Recon Desk keeps the original rejected rows and gives each comparison its own breaks and audit history. [Design](docs/DESIGN.md)
 
-[See the file inbox and quarantine view](docs/media/quarantine.png).
+![Trade TR-2402 shows 250 units internally, 225 at the custodian and a pending adjustment.](docs/media/reconciliation.png)
 
-## Run it
+[File inbox and quarantine screenshot](docs/media/quarantine.png)
 
-With Docker Compose, Node 22, Python 3 and the .NET 9 SDK installed, run:
+## Quick start
+
+Install Docker Compose, Node 22, Python 3 and the .NET 9 SDK. Apple Silicon needs a Rosetta-enabled Docker engine. [Install steps](docs/OPERATIONS.md#local-setup)
 
 ```bash
 ./scripts/local.sh
 ```
 
-Open the printed URL, then select **TR-2402** to work a seeded quantity break. Propose an adjustment as Alex, switch to Blair, and approve it to see both operators in the audit trail. Ctrl-C shuts down the demo and removes its disposable data. On Apple Silicon, use a Rosetta-enabled Docker engine. [Setup and troubleshooting](docs/OPERATIONS.md#local-dependencies)
+Open the printed URL and select `TR-2402`. Propose an adjustment as Alex, switch to Blair and approve it. Press Ctrl-C to stop the demo and remove its data.
 
-## Test it
+Run the same checks as CI with `./scripts/test.sh`. The suite uses SQL Server and runs the browser against the API, Blob trigger, Azurite and the Service Bus emulator.
 
-```bash
-./scripts/test.sh
-```
+## Comparison
 
-CI uses this same command. It runs xUnit against real SQL Server and Playwright against Angular, ASP.NET Core, the Blob-triggered Function, Azurite and the Service Bus emulator. [Review guide](docs/REVIEW_GUIDE.md)
+The default trade key is trade ID, account and security. A position uses account and security. SQL groups each side, then joins the groups to find missing records, duplicate keys and differences outside the selected tolerances. A new run leaves earlier decisions and exports available.
 
-## Architecture and results
+## Results
 
-The Function sends a blob pointer and SHA-256 digest through Service Bus. A background worker commits the receipt, trades, positions and quarantine rows together. A set-based SQL comparison finds the breaks, and the Angular console handles workflow and reporting. [Design](docs/DESIGN.md)
+On Apple Silicon with SQL Server under Rosetta, the final clone compared 1 million trades per side in a 2.80 s median, with 999,000 matches and 1,000 quantity breaks. [Timings and query plan](docs/RESULTS.md)
 
-On an 18-core Apple Silicon Mac, the SQL Server benchmark compared **1 million trades per side** in a 2.80 s median on the final run and returned **999,000 matches and 1,000 quantity breaks**. [Timings, indexes and actual query plan](docs/RESULTS.md)
+## Build notes
 
-## How this was built
+I built this with AI coding agents and checked the ingestion, comparison and approval flow with SQL Server and browser tests. I built and checked the Azure packages locally. The first live deployment is still open. [Azure runbook](docs/AZURE.md) · [Roadmap](docs/ROADMAP.md)
 
-I built this project with AI coding agents and verified it with a code review, automated tests, fresh-clone runs, dependency audits and SQL Server measurements. The Azure release artifacts were built and checked locally. [Azure deployment and live verification](docs/NEXT_STEPS.md)
+## License
+
+This repository has no license file.
