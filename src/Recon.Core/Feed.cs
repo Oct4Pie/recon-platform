@@ -253,9 +253,18 @@ public static class Mapping
             DateTimeStyles.None, out var date)
         ? date : throw new InputException($"{field} must be yyyy-MM-dd or yyyyMMdd.");
 
-    private static decimal Number(string value, string field) =>
-        decimal.TryParse(value.Trim(), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-            CultureInfo.InvariantCulture, out var number) &&
-            decimal.Abs(number) < 10_000_000_000_000m && decimal.Round(number, 6) == number
-        ? number : throw new InputException($"{field} must fit decimal(19,6).");
+    private static decimal Number(string value, string field)
+    {
+        var text = value.AsSpan().Trim();
+        var point = text.IndexOf('.');
+        // TryParse can round excess significant digits before we inspect the decimal.
+        var hasExcessPrecision = point >= 0 && text.Length > point + 7 &&
+            text[(point + 7)..].ContainsAnyExcept('0');
+        if (hasExcessPrecision ||
+            !decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                CultureInfo.InvariantCulture, out var number) ||
+            decimal.Abs(number) >= 10_000_000_000_000m)
+            throw new InputException($"{field} must fit decimal(19,6).");
+        return number;
+    }
 }
