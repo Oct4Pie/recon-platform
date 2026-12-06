@@ -27,7 +27,8 @@ test('a Blob-triggered file creates an audited break which another operator can 
 
   const header = 'kind,id,account,security,date,quantity,price,settlement\n';
   const internal = Buffer.from(
-    header + `trade,${id},AC${suffix},SEC${suffix},${date},50,9999999999999.999999,${date}\nbad,row`,
+    header +
+      `trade,${id},AC${suffix},SEC${suffix},${date},50,9999999999999.999999,${date}\nbad,row`,
   );
   const external = Buffer.from(
     JSON.stringify([

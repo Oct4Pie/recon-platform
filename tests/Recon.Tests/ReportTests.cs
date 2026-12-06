@@ -87,6 +87,7 @@ public sealed class ReportTests(SqlFixture fixture)
         var latest = await recon.RunAsync(date, new(), "analyst", ct);
 
         await using var api = fixture.Api();
+        api.Server.PreserveExecutionContext = true;
         using var client = api.CreateClient();
         client.DefaultRequestHeaders.Add("X-Demo-User", "blair");
         var path = $"/api/runs/{original.Id}/breaks";
