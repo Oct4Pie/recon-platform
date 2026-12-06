@@ -22,8 +22,12 @@ public sealed class ReferenceData(ReconDb db)
             throw new ConflictException("An effective interval for this source alias overlaps.");
         var alias = new Alias
         {
-            Side = input.Side, Kind = input.Kind, Code = code, Canonical = canonical,
-            From = input.From, Until = input.Until
+            Side = input.Side,
+            Kind = input.Kind,
+            Code = code,
+            Canonical = canonical,
+            From = input.From,
+            Until = input.Until
         };
         db.Aliases.Add(alias);
         await db.SaveChangesAsync(ct);
@@ -51,7 +55,10 @@ public sealed class Ingestion(ReconDb db)
 
         var receipt = new Receipt
         {
-            BlobName = notice.BlobName, Hash = notice.Hash, Side = side, Format = format,
+            BlobName = notice.BlobName,
+            Hash = notice.Hash,
+            Side = side,
+            Format = format,
             MappingVersion = Mapping.CurrentVersion
         };
         db.Receipts.Add(receipt);
@@ -87,7 +94,10 @@ public sealed class Ingestion(ReconDb db)
             {
                 pending.Add(new QuarantineRow
                 {
-                    ReceiptId = receipt.Id, Line = row.Line, Raw = row.Raw, Reason = ex.Message
+                    ReceiptId = receipt.Id,
+                    Line = row.Line,
+                    Raw = row.Raw,
+                    Reason = ex.Message
                 });
                 receipt.Rejected++;
             }
@@ -97,7 +107,11 @@ public sealed class Ingestion(ReconDb db)
         await FlushAsync();
         db.Append("ingestion", "receipt", receipt.Id, "ingest", new
         {
-            receipt.BlobName, receipt.Hash, receipt.MappingVersion, receipt.Accepted, receipt.Rejected
+            receipt.BlobName,
+            receipt.Hash,
+            receipt.MappingVersion,
+            receipt.Accepted,
+            receipt.Rejected
         });
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

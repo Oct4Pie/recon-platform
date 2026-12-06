@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
 using Azure.Storage.Blobs;
@@ -10,11 +8,6 @@ namespace Recon.Api;
 public sealed class InboxWorker(ServiceBusClient bus, BlobServiceClient storage, IServiceScopeFactory scopes,
     ILogger<InboxWorker> log) : BackgroundService
 {
-    private static readonly ActivitySource Activities = new("Recon.Ingestion");
-    private static readonly Meter Meter = new("Recon.Ingestion");
-    private static readonly Counter<long> Failures = Meter.CreateCounter<long>("recon.ingestion.failures");
-    private static readonly Counter<long> Deliveries = Meter.CreateCounter<long>("recon.ingestion.deliveries");
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await using var processor = bus.CreateProcessor(FileNotice.Queue, new ServiceBusProcessorOptions
@@ -42,9 +35,7 @@ public sealed class InboxWorker(ServiceBusClient bus, BlobServiceClient storage,
 
     private async Task ProcessAsync(ProcessMessageEventArgs args)
     {
-        using var activity = Activities.StartActivity("process inbox file", ActivityKind.Consumer);
         using var trace = log.BeginScope("Inbox delivery {MessageId}", args.Message.MessageId);
-        Deliveries.Add(1);
         var ct = args.CancellationToken;
         try
         {
@@ -68,15 +59,11 @@ public sealed class InboxWorker(ServiceBusClient bus, BlobServiceClient storage,
         }
         catch (Exception ex) when (ex is InputException or JsonException)
         {
-            Failures.Add(1);
-            activity?.SetStatus(ActivityStatusCode.Error);
             log.LogError(ex, "Failed ingestion. Dead-lettering invalid file notice.");
             await args.DeadLetterMessageAsync(args.Message, "InvalidFile", ex.Message, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Failures.Add(1);
-            activity?.SetStatus(ActivityStatusCode.Error);
             log.LogError(ex, "Failed ingestion. The broker will redeliver if the lock is still valid.");
             throw;
         }

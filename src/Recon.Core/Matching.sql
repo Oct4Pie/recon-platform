@@ -5,7 +5,7 @@ WITH SideGroups AS
         CASE WHEN @UseId = 1 THEN ExternalId ELSE N'' END AS ExternalId,
         CASE WHEN @UseAccount = 1 THEN Account ELSE N'' END AS Account,
         CASE WHEN @UseSecurity = 1 THEN Security ELSE N'' END AS Security,
-        COUNT(*) AS RowCount, MIN(Quantity) AS Quantity, MIN(Price) AS Price,
+        COUNT(*) AS GroupCount, MIN(Quantity) AS Quantity, MIN(Price) AS Price,
         MIN(Settlement) AS Settlement
     FROM dbo.Records
     WHERE BusinessDate = @Date
@@ -16,16 +16,16 @@ WITH SideGroups AS
 )
 SELECT COALESCE(i.Kind, e.Kind) AS Kind, COALESCE(i.ExternalId, e.ExternalId) AS ExternalId,
        COALESCE(i.Account, e.Account) AS Account, COALESCE(i.Security, e.Security) AS Security,
-       ISNULL(i.RowCount, 0) AS InternalCount, ISNULL(e.RowCount, 0) AS ExternalCount,
-       CASE WHEN i.RowCount = 1 THEN i.Quantity END AS InternalQuantity,
-       CASE WHEN e.RowCount = 1 THEN e.Quantity END AS ExternalQuantity,
-       CASE WHEN i.RowCount = 1 THEN i.Price END AS InternalPrice,
-       CASE WHEN e.RowCount = 1 THEN e.Price END AS ExternalPrice,
-       CASE WHEN i.RowCount = 1 THEN i.Settlement END AS InternalSettlement,
-       CASE WHEN e.RowCount = 1 THEN e.Settlement END AS ExternalSettlement,
-       CASE WHEN i.RowCount IS NULL THEN 1 WHEN e.RowCount IS NULL THEN 2 ELSE 0 END
-       + CASE WHEN i.RowCount > 1 OR e.RowCount > 1 THEN 4 ELSE 0 END
-       + CASE WHEN i.RowCount = 1 AND e.RowCount = 1 THEN
+       ISNULL(i.GroupCount, 0) AS InternalCount, ISNULL(e.GroupCount, 0) AS ExternalCount,
+       CASE WHEN i.GroupCount = 1 THEN i.Quantity END AS InternalQuantity,
+       CASE WHEN e.GroupCount = 1 THEN e.Quantity END AS ExternalQuantity,
+       CASE WHEN i.GroupCount = 1 THEN i.Price END AS InternalPrice,
+       CASE WHEN e.GroupCount = 1 THEN e.Price END AS ExternalPrice,
+       CASE WHEN i.GroupCount = 1 THEN i.Settlement END AS InternalSettlement,
+       CASE WHEN e.GroupCount = 1 THEN e.Settlement END AS ExternalSettlement,
+       CASE WHEN i.GroupCount IS NULL THEN 1 WHEN e.GroupCount IS NULL THEN 2 ELSE 0 END
+       + CASE WHEN i.GroupCount > 1 OR e.GroupCount > 1 THEN 4 ELSE 0 END
+       + CASE WHEN i.GroupCount = 1 AND e.GroupCount = 1 THEN
          CASE WHEN ABS(i.Quantity - e.Quantity) > @Quantity THEN 8 ELSE 0 END
          + CASE WHEN ABS(i.Price - e.Price) > @Price THEN 16 ELSE 0 END
          + CASE WHEN ABS(DATEDIFF(day, i.Settlement, e.Settlement)) > @Settlement THEN 32 ELSE 0 END

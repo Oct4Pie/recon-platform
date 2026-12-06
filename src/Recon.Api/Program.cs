@@ -4,7 +4,9 @@ using Azure.Messaging.ServiceBus;
 using Azure.Storage.Blobs;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.ApplicationInsights;
 using Recon.Api;
 using Recon.Core;
 
@@ -17,13 +19,18 @@ builder.Services.AddScoped<Ingestion>();
 builder.Services.AddScoped<ReferenceData>();
 builder.Services.AddScoped<Reconciliation>();
 builder.Services.AddScoped<Workflow>();
-builder.Services.AddSingleton<BlobServiceClient>(_ => CloudClients.Storage(config["Storage:Connection"], config["Storage:Uri"]));
-builder.Services.AddSingleton<ServiceBusClient>(_ => CloudClients.Bus(config["Bus:Connection"], config["Bus:Namespace"]));
+builder.Services.AddSingleton<BlobServiceClient>(_ => CloudClients.Storage(config["Storage:Connection"], config["Storage:Uri"], config["Identity:ClientId"]));
+builder.Services.AddSingleton<ServiceBusClient>(_ => CloudClients.Bus(config["Bus:Connection"], config["Bus:Namespace"], config["Identity:ClientId"]));
 builder.Services.AddProblemDetails();
+builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
 if (!string.IsNullOrEmpty(config["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
     builder.Services.AddApplicationInsightsTelemetry();
+    builder.Logging.AddFilter<ApplicationInsightsLoggerProvider>("Recon", LogLevel.Information);
+    builder.Services.Configure<ApplicationInsightsLoggerOptions>(options => options.TrackExceptionsAsExceptionTelemetry = false);
+}
 if (!config.GetValue<bool>("Workers:DisableIngestion"))
     builder.Services.AddHostedService<InboxWorker>();
 if (!config.GetValue<bool>("Workers:DisableSchedule"))
@@ -49,7 +56,9 @@ else
     });
 }
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Operator", policy => policy.RequireRole(Identity.Roles).RequireClaim("oid"))
+    .AddPolicy("Operator", policy => policy.RequireRole(Identity.Roles).RequireClaim("oid")
+        .RequireAssertion(context => demo || context.User.FindFirstValue("scp")?
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("access_as_user", StringComparer.Ordinal) == true))
     .AddPolicy("Admin", policy => policy.RequireRole("Admin").RequireClaim("oid"))
     .AddPolicy("Write", policy => policy.RequireRole("Analyst", "Admin").RequireClaim("oid"));
 
@@ -90,12 +99,15 @@ app.MapGet("/health", async (ReconDb db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct) ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503));
 app.MapGet("/api/config", () => Results.Ok(new
 {
-    demo, tenantId = config["Entra:TenantId"], clientId = config["Entra:SpaClientId"],
+    demo,
+    tenantId = config["Entra:TenantId"],
+    clientId = config["Entra:SpaClientId"],
     scope = demo ? null : $"api://{config["Entra:ClientId"]}/access_as_user"
 }));
 app.MapGet("/api/session", (ClaimsPrincipal user) => new
 {
-    id = Identity.Actor(user), name = user.Identity?.Name,
+    id = Identity.Actor(user),
+    name = user.Identity?.Name,
     roles = Identity.Roles.Where(user.IsInRole).ToArray()
 }).RequireAuthorization("Operator");
 

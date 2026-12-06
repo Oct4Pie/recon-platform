@@ -72,8 +72,12 @@ public sealed class Workflow(ReconDb db)
         }
         db.Append(actor.Id, "break", id, command.Action.ToString(), new
         {
-            Previous = previous.ToString(), Status = item.Status.ToString(), item.Assignee,
-            Note = note, Proposal = proposal, Proposer = proposer
+            Previous = previous.ToString(),
+            Status = item.Status.ToString(),
+            item.Assignee,
+            Note = note,
+            Proposal = proposal,
+            Proposer = proposer
         });
         try
         {

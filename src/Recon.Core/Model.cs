@@ -189,7 +189,10 @@ public sealed class ReconDb(DbContextOptions<ReconDb> options) : DbContext(optio
     public void Append(string actor, string entity, long id, string action, object details) =>
         Audit.Add(new()
         {
-            Actor = actor, Entity = entity, EntityId = id, Action = action,
+            Actor = actor,
+            Entity = entity,
+            EntityId = id,
+            Action = action,
             Details = System.Text.Json.JsonSerializer.Serialize(details)
         });
 }

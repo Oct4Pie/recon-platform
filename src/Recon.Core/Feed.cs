@@ -216,10 +216,10 @@ public static class Mapping
 
     public static BookRecord Normalize(int version, FeedRow row, Receipt receipt,
         Func<ReferenceKind, string, DateOnly, string> resolve) => version switch
-    {
-        1 => NormalizeV1(row, receipt, resolve),
-        _ => throw new InputException("Unsupported mapping version.")
-    };
+        {
+            1 => NormalizeV1(row, receipt, resolve),
+            _ => throw new InputException("Unsupported mapping version.")
+        };
 
     private static BookRecord NormalizeV1(FeedRow row, Receipt receipt,
         Func<ReferenceKind, string, DateOnly, string> resolve)
@@ -234,11 +234,16 @@ public static class Mapping
         var date = Date(v[4], "date");
         return new()
         {
-            ReceiptId = receipt.Id, Side = receipt.Side, Line = row.Line, Kind = kind,
+            ReceiptId = receipt.Id,
+            Side = receipt.Side,
+            Line = row.Line,
+            Kind = kind,
             ExternalId = kind == RecordKind.Position ? "" : Code(v[1], "id"),
-            BusinessDate = date, Account = resolve(ReferenceKind.Account, Code(v[2], "account"), date),
+            BusinessDate = date,
+            Account = resolve(ReferenceKind.Account, Code(v[2], "account"), date),
             Security = resolve(ReferenceKind.Security, Code(v[3], "security"), date),
-            Quantity = Number(v[5], "quantity"), Price = Number(v[6], "price"),
+            Quantity = Number(v[5], "quantity"),
+            Price = Number(v[6], "price"),
             Settlement = Date(v[7], "settlement")
         };
     }
