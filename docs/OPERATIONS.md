@@ -18,12 +18,12 @@ colima stop recon-platform
 ./scripts/local.sh
 ```
 
-On Apple Silicon the launchers use the existing `recon-platform` profile when available and stop it if they started it. You can select another local engine with `DOCKER_CONTEXT` or `DOCKER_HOST`. The launchers use an empty Docker registry configuration for the public images, a separate Compose project for each run, and dynamically assigned loopback ports. The broker configuration is copied through the Docker engine, so Colima does not need a mount for the checkout.
+On Apple Silicon the launchers use the existing `recon-platform` profile when available and stop it if they started it and no other containers are running. You can select another local engine with `DOCKER_CONTEXT` or `DOCKER_HOST`. The launchers use an empty Docker registry configuration for the public images, a separate Compose project for each run, and dynamically assigned loopback ports. The broker configuration is copied through the Docker engine, so Colima does not need a mount for the checkout.
 
-The demo uploads four synthetic files after the services start and prints the URL you can open. The first run downloads dependencies and can take several minutes. Ctrl-C stops the API, Functions and containers and removes that run's volumes. Test results and service logs are under `.local/logs/`. To inspect the active project, use the `recon-demo-…` or `recon-test-…` name from the launcher output and, for Colima, its Docker context:
+The demo uploads four synthetic files after the services start and prints the URL you can open. The first run downloads dependencies and can take several minutes. Ctrl-C stops the API, Functions and containers and removes that run's volumes. Test results and service logs are under `.local/logs/`. To inspect the active project, set `RECON_COMPOSE_PROJECT` to the `recon-demo-…` or `recon-test-…` name from the launcher output. With Colima, use its Docker context:
 
 ```bash
-docker --context colima-recon-platform compose -p <project-name> logs --tail=80 bus
+docker --context colima-recon-platform compose -p "$RECON_COMPOSE_PROJECT" logs --tail=80 bus
 ```
 
 ## File contracts
