@@ -29,8 +29,8 @@ export class Workbench {
     useId: true,
     useAccount: true,
     useSecurity: true,
-    quantity: 0,
-    price: 0,
+    quantity: '0',
+    price: '0',
     settlementDays: 0,
   };
   protected showRules = false;
@@ -121,6 +121,10 @@ export class Workbench {
 
   protected noteFrom(entry: AuditEntry): string {
     return (JSON.parse(entry.details) as { Note?: string }).Note ?? '';
+  }
+
+  protected amount(value: string | null): string {
+    return value?.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') ?? '—';
   }
 
   protected label(value: string): string {

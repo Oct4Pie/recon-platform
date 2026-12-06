@@ -36,20 +36,18 @@
         <label
           >Quantity tolerance
           <input
-            type="number"
+            type="text"
+            inputmode="decimal"
             name="quantity"
-            min="0"
-            step="0.000001"
             [(ngModel)]="rules.quantity"
             required
         /></label>
         <label
           >Price tolerance
           <input
-            type="number"
+            type="text"
+            inputmode="decimal"
             name="price"
-            min="0"
-            step="0.000001"
             [(ngModel)]="rules.price"
             required
         /></label>
@@ -221,13 +219,13 @@
               </tr>
               <tr>
                 <th>Quantity</th>
-                <td>{{ (item.internalQuantity | number: '1.0-6') ?? '—' }}</td>
-                <td>{{ (item.externalQuantity | number: '1.0-6') ?? '—' }}</td>
+                <td>{{ amount(item.internalQuantity) }}</td>
+                <td>{{ amount(item.externalQuantity) }}</td>
               </tr>
               <tr>
                 <th>Price</th>
-                <td>{{ (item.internalPrice | number: '1.0-6') ?? '—' }}</td>
-                <td>{{ (item.externalPrice | number: '1.0-6') ?? '—' }}</td>
+                <td>{{ amount(item.internalPrice) }}</td>
+                <td>{{ amount(item.externalPrice) }}</td>
               </tr>
               <tr>
                 <th>Settlement</th>

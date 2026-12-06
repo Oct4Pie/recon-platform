@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Recon.Core;
@@ -88,9 +89,13 @@ public sealed class Break
     public Difference Flags { get; init; }
     public int InternalCount { get; init; }
     public int ExternalCount { get; init; }
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
     public decimal? InternalQuantity { get; init; }
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
     public decimal? ExternalQuantity { get; init; }
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
     public decimal? InternalPrice { get; init; }
+    [JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
     public decimal? ExternalPrice { get; init; }
     public DateOnly? InternalSettlement { get; init; }
     public DateOnly? ExternalSettlement { get; init; }

@@ -30,7 +30,7 @@ public sealed class ReportTests(SqlFixture fixture)
             ExternalId = externalId,
             Account = "AC",
             Security = "SEC",
-            Quantity = 1.25m,
+            Quantity = 9999999999999.999999m,
             Price = 2,
             BusinessDate = date,
             Settlement = date
@@ -64,6 +64,7 @@ public sealed class ReportTests(SqlFixture fixture)
 
         var first = await PageAsync(path);
         Assert.Equal(100, first.Length);
+        Assert.Equal("9999999999999.999999", first[0].GetProperty("internalQuantity").GetString());
         var last = Assert.Single(await PageAsync(path + $"?after={Id(first[^1])}"));
         Assert.Equal(originalBreaks.Select(x => x.Id), first.Select(Id).Append(Id(last)));
         Assert.Empty(await PageAsync(path + $"?after={Id(last)}"));
@@ -89,7 +90,7 @@ public sealed class ReportTests(SqlFixture fixture)
         {
             Assert.True(csv.Read());
             Assert.Equal(expected.Id, csv.GetField<long>("Id"));
-            Assert.Equal(1.25m, csv.GetField<decimal>("InternalQuantity"));
+            Assert.Equal(9999999999999.999999m, csv.GetField<decimal>("InternalQuantity"));
             Assert.Empty(csv.GetField("ExternalQuantity")!);
             Assert.Equal(expected == originalBreaks[0] ? "'" + assignee : "", csv.GetField("Assignee"));
         }

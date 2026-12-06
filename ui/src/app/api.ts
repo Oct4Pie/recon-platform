@@ -34,10 +34,10 @@ export interface BreakItem {
   status: string;
   internalCount: number;
   externalCount: number;
-  internalQuantity: number | null;
-  externalQuantity: number | null;
-  internalPrice: number | null;
-  externalPrice: number | null;
+  internalQuantity: string | null;
+  externalQuantity: string | null;
+  internalPrice: string | null;
+  externalPrice: string | null;
   internalSettlement: string | null;
   externalSettlement: string | null;
   assignee: string | null;

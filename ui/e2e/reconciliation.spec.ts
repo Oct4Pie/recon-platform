@@ -27,7 +27,7 @@ test('a Blob-triggered file creates an audited break which another operator can 
 
   const header = 'kind,id,account,security,date,quantity,price,settlement\n';
   const internal = Buffer.from(
-    header + `trade,${id},AC${suffix},SEC${suffix},${date},50,12,${date}\nbad,row`,
+    header + `trade,${id},AC${suffix},SEC${suffix},${date},50,9999999999999.999999,${date}\nbad,row`,
   );
   const external = Buffer.from(
     JSON.stringify([
@@ -91,6 +91,7 @@ test('a Blob-triggered file creates an audited break which another operator can 
   const note = details.getByLabel('Note');
   const apply = details.getByRole('button', { name: 'Apply action' });
   await expect(details.getByText('50', { exact: true })).toBeVisible();
+  await expect(details.getByText('9999999999999.999999', { exact: true })).toBeVisible();
   await action.selectOption('Assign');
   await details.getByLabel('Assignee').fill('Alex');
   await apply.click();
